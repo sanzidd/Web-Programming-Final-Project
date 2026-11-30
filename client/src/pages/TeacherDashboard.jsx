@@ -383,10 +383,10 @@ export default function TeacherDashboard() {
           ) : (
             <div className="td-courses-grid">
               {data.assignedCourses.map((assign, idx) => {
-                const fbCourse = courses.find(c =>
-                  c.courseName.toLowerCase() === assign.courseName?.toLowerCase() ||
-                  (assign.courseCode && c.courseName.toLowerCase().includes(assign.courseCode.toLowerCase()))
-                );
+                // Counts for this assignment only (this course for this series), computed by the server.
+                const fbCourse = courses.find(c => c.courseName.toLowerCase() === assign.courseName?.toLowerCase());
+                const assignFeedbackCount = typeof assign.feedbackCount === 'number' ? assign.feedbackCount : (fbCourse?.totalFeedbacks || 0);
+                const assignAvg = typeof assign.avgOverall === 'number' ? assign.avgOverall : (fbCourse?.avgOverall || 0);
                 const isDeadlinePassed = Boolean(assign.isDeadlinePassed);
                 const isOpen = assign.effectiveSessionOpen !== undefined
                   ? assign.effectiveSessionOpen
@@ -505,10 +505,10 @@ export default function TeacherDashboard() {
                       </button>
                     </div>
 
-                    {fbCourse ? (
+                    {assignFeedbackCount > 0 ? (
                       <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(255, 255, 255, 0.06)', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                        <span style={{ fontSize: '0.8rem', color: 'var(--ruet-emerald)' }}>● Feedback Available ({fbCourse.totalFeedbacks})</span>
-                        <StarDisplay rating={fbCourse.avgOverall} />
+                        <span style={{ fontSize: '0.8rem', color: 'var(--ruet-emerald)' }}>● Feedback Available ({assignFeedbackCount})</span>
+                        <StarDisplay rating={assignAvg} />
                       </div>
                     ) : (
                       <div style={{ marginTop: '12px', paddingTop: '12px', borderTop: '1px solid rgba(255, 255, 255, 0.06)', fontSize: '0.8rem', color: 'var(--text-muted)' }}>

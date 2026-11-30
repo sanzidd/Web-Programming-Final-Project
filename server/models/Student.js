@@ -11,6 +11,7 @@ const studentSchema = new mongoose.Schema({
   isVerified: { type: Boolean, default: true },
   resetCode: { type: String },
   resetCodeExpires: { type: Date },
+  resetAttempts: { type: Number, default: 0 },
 }, { timestamps: true });
 
 // Hash password before saving

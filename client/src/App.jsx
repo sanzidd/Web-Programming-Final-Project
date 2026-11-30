@@ -20,6 +20,7 @@ import TeacherLogin from './pages/TeacherLogin';
 import TeacherDashboard from './pages/TeacherDashboard';
 import TeacherCourseFeedback from './pages/TeacherCourseFeedback';
 import ProtectedRoute from './components/ProtectedRoute';
+import NotFound from './pages/NotFound';
 import './App.css';
 
 function App() {
@@ -60,6 +61,7 @@ function App() {
               <Route path="/department/:id" element={
                 <ProtectedRoute requireAdmin><DepartmentProfile /></ProtectedRoute>
               } />
+              <Route path="*" element={<NotFound />} />
             </Routes>
           </main>
           <Footer />

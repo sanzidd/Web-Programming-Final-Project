@@ -9,57 +9,73 @@ import {
 import api from '../services/api';
 import './Home.css';
 
-function CountUpNumber({ end, duration = 2000, suffix = '' }) {
+function CountUpNumber({ end, duration = 2000, suffix = '', decimals = 0 }) {
   const [count, setCount] = useState(0);
   const ref = useRef(null);
-  const counted = useRef(false);
+  const visible = useRef(false);
+  const current = useRef(0);
+  const frame = useRef(null);
 
   useEffect(() => {
+    // Animate from the value currently shown to `end`. This also runs again when `end`
+    // changes after the section is already visible (e.g. the API answered late).
+    const animateTo = () => {
+      cancelAnimationFrame(frame.current);
+      const start = current.current;
+      const startTime = Date.now();
+      const step = () => {
+        const progress = Math.min((Date.now() - startTime) / duration, 1);
+        const eased = 1 - Math.pow(1 - progress, 3);
+        const value = start + (end - start) * eased;
+        current.current = progress < 1 ? value : end;
+        setCount(current.current);
+        if (progress < 1) frame.current = requestAnimationFrame(step);
+      };
+      step();
+    };
+
+    if (visible.current) {
+      animateTo();
+      return () => cancelAnimationFrame(frame.current);
+    }
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting && !counted.current) {
-          counted.current = true;
-          const start = 0;
-          const startTime = Date.now();
-          const animate = () => {
-            const elapsed = Date.now() - startTime;
-            const progress = Math.min(elapsed / duration, 1);
-            const eased = 1 - Math.pow(1 - progress, 3);
-            setCount(Math.floor(eased * (end - start) + start));
-            if (progress < 1) requestAnimationFrame(animate);
-          };
-          animate();
+        if (entry.isIntersecting && !visible.current) {
+          visible.current = true;
+          animateTo();
         }
       },
       { threshold: 0.3 }
     );
     if (ref.current) observer.observe(ref.current);
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame.current);
+    };
   }, [end, duration]);
 
-  return <span ref={ref}>{count}{suffix}</span>;
+  const shown = decimals > 0 ? count.toFixed(decimals) : Math.floor(count);
+  return <span ref={ref}>{shown}{suffix}</span>;
 }
 import { useAuth } from '../context/AuthContext';
 
 export default function Home() {
   const { isStudent } = useAuth();
-  const [stats, setStats] = useState({ feedbacks: 0, teachers: 0, departments: 0 });
+  const [stats, setStats] = useState({ feedbacks: 0, teachers: 0, departments: 0, avgRating: null });
 
   useEffect(() => {
     const fetchStats = async () => {
       try {
-        const [depts, teachers] = await Promise.all([
-          api.get('/departments'),
-          api.get('/teachers'),
-        ]);
+        // Public aggregate numbers only; individual teacher ratings are admin-only.
+        const res = await api.get('/teachers/stats');
         setStats({
-          departments: depts.data.length,
-          teachers: teachers.data.length,
-          feedbacks: teachers.data.reduce((sum, t) => sum + t.totalFeedbacks, 0),
+          departments: res.data.departments || 0,
+          teachers: res.data.teachers || 0,
+          feedbacks: res.data.feedbacks || 0,
+          avgRating: typeof res.data.avgRating === 'number' && res.data.avgRating > 0 ? res.data.avgRating : null,
         });
       } catch {
-        // Fallback stats
-        setStats({ departments: 18, teachers: 45, feedbacks: 200 });
+        // Keep the zero values rather than showing invented numbers.
       }
     };
     fetchStats();
@@ -174,7 +190,9 @@ export default function Home() {
                 <Star size={24} style={{ color: '#F43F5E' }} />
               </div>
               <div className="stat-value font-display">
-                <CountUpNumber end={4} suffix="/5" />
+                {stats.avgRating !== null
+                  ? <CountUpNumber end={stats.avgRating} suffix="/5" decimals={1} />
+                  : <span>&ndash;/5</span>}
               </div>
               <div className="stat-label">Avg Satisfaction</div>
             </div>

@@ -356,13 +356,10 @@ export default function FeedbackForm() {
   };
 
   const handleCourseChange = (e) => {
-    const courseName = e.target.value;
-    const assignment = myAssignments.find(a => {
-      const teacherId = typeof a.teacher === 'object' ? a.teacher?._id : a.teacher;
-      return a.courseName === courseName && teacherId === metaForm.teacher && (a.department?._id || a.department) === metaForm.department;
-    });
-    setMetaForm(f => ({ ...f, courseName }));
-    setSelectedAssignment(assignment || null);
+    // Options are keyed by assignment id, so two courses with the same name stay distinct.
+    const assignment = myAssignments.find(a => a._id === e.target.value) || null;
+    setMetaForm(f => ({ ...f, courseName: assignment?.courseName || '' }));
+    setSelectedAssignment(assignment);
     resetSectionAnswers();
   };
 
@@ -583,6 +580,10 @@ export default function FeedbackForm() {
         customSections: customPayload
       });
 
+      // Mark the course as reviewed so "Submit Another Feedback" no longer offers it.
+      if (matchedAssignment?._id) {
+        setMyAssignments(prev => prev.map(a => (a._id === matchedAssignment._id ? { ...a, alreadyReviewed: true } : a)));
+      }
       setSubmitted(true);
       scrollToTop();
       toast.success('Feedback submitted successfully!');
@@ -747,7 +748,7 @@ export default function FeedbackForm() {
                         id="course-select"
                         className="form-select"
                         style={{ backgroundColor: metaForm.teacher ? '#FFFFFF' : '#F1F5F9', color: metaForm.teacher ? '#000000' : '#64748B', fontWeight: 500 }}
-                        value={metaForm.courseName}
+                        value={selectedAssignment?._id || ''}
                         onChange={handleCourseChange}
                         disabled={!metaForm.teacher}
                         required
@@ -774,7 +775,7 @@ export default function FeedbackForm() {
                             return (
                               <option
                                 key={a._id}
-                                value={a.courseName}
+                                value={a._id}
                                 disabled={closed}
                                 style={{ backgroundColor: '#FFFFFF', color: '#000000' }}
                               >

@@ -36,10 +36,12 @@ async function testAllHttpRoutes() {
   console.log('1. GET /api/departments:', deptRes.status, `(Count: ${deptRes.data.length})`);
   if (deptRes.status !== 200 || !deptRes.data.length) throw new Error('GET /api/departments failed');
 
-  // 2. Teachers endpoint
-  const teachersRes = await request('/api/teachers');
-  console.log('2. GET /api/teachers:', teachersRes.status, `(Count: ${teachersRes.data.length})`);
-  if (teachersRes.status !== 200 || !teachersRes.data.length) throw new Error('GET /api/teachers failed');
+  // 2. Teacher data: aggregate stats are public, the directory with ratings is admin-only
+  const statsRes = await request('/api/teachers/stats');
+  console.log('2. GET /api/teachers/stats:', statsRes.status, `(Teachers: ${statsRes.data.teachers})`);
+  if (statsRes.status !== 200 || !statsRes.data.teachers) throw new Error('GET /api/teachers/stats failed');
+  const anonTeachersRes = await request('/api/teachers');
+  if (anonTeachersRes.status !== 401) throw new Error('GET /api/teachers must require admin login');
 
   // 3. Admin Login
   const adminLoginRes = await request('/api/admin/login', {

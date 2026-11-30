@@ -369,7 +369,7 @@ router.get('/me', teacherAuth, async (req, res) => {
 router.post('/change-password', teacherAuth, async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
-    if (!newPassword || newPassword.length < 6) {
+    if (typeof newPassword !== 'string' || newPassword.length < 6) {
       return res.status(400).json({ message: 'New password must be at least 6 characters long' });
     }
 
@@ -378,8 +378,13 @@ router.post('/change-password', teacherAuth, async (req, res) => {
       return res.status(404).json({ message: 'Teacher user not found' });
     }
 
-    if (currentPassword && !(await user.comparePassword(currentPassword))) {
-      return res.status(401).json({ message: 'Incorrect current password' });
+    // The current password may only be skipped for the mandatory first-login change.
+    if (!user.forcePasswordChange && !currentPassword) {
+      return res.status(400).json({ message: 'Current password is required' });
+    }
+    if (currentPassword && !(await user.comparePassword(String(currentPassword)))) {
+      // 400, not 401: the session is valid, only the typed password is wrong (401 logs the user out).
+      return res.status(400).json({ message: 'Incorrect current password' });
     }
 
     user.password = newPassword;
@@ -479,7 +484,15 @@ router.get('/dashboard', teacherAuth, async (req, res) => {
     const assignedCoursesRaw = await CourseAssignment.find({ teacher: req.teacherId, isActive: true })
       .populate('department', 'name code')
       .sort({ semester: 1, courseCode: 1 });
-    const assignedCourses = assignedCoursesRaw.map(enrichAssignment);
+    // Per-assignment figures (one course for one series), matched the same way as the reports.
+    const assignedCourses = assignedCoursesRaw.map(doc => {
+      const a = enrichAssignment(doc);
+      const own = feedbacks.filter(fb => (fb.assignment
+        ? String(fb.assignment) === String(a._id)
+        : fb.courseName === a.courseName));
+      const agg = aggregateScores(own);
+      return { ...a, feedbackCount: own.length, avgOverall: agg.avgRating };
+    });
 
     res.json({
       teacher,
@@ -510,7 +523,7 @@ router.get('/course-feedback/:courseName', teacherAuth, async (req, res) => {
       return res.status(400).json({ message: 'No teacher profile linked' });
     }
 
-    const courseName = decodeURIComponent(req.params.courseName);
+    const courseName = req.params.courseName;
     const feedbacks = await Feedback.find({ teacher: req.teacherId, courseName })
       .populate('department', 'name code')
       .sort({ createdAt: 1 });
@@ -571,7 +584,7 @@ router.get('/course-feedback/:courseName/export', teacherAuth, async (req, res) 
       return res.status(400).json({ message: 'No teacher profile linked' });
     }
 
-    const courseName = decodeURIComponent(req.params.courseName);
+    const courseName = req.params.courseName;
     const { assignment, feedbacks } = await buildTeacherCourseReportData(req.teacherId, courseName);
 
     const buffer = await generateFeedbackExcel({ assignment, feedbacks });
@@ -595,7 +608,7 @@ router.get('/course-feedback/:courseName/export-doc', teacherAuth, async (req, r
       return res.status(400).json({ message: 'No teacher profile linked' });
     }
 
-    const courseName = decodeURIComponent(req.params.courseName);
+    const courseName = req.params.courseName;
     const { assignment, feedbacks } = await buildTeacherCourseReportData(req.teacherId, courseName);
 
     const buffer = await generateFeedbackWord({ assignment, feedbacks });
@@ -623,10 +636,8 @@ router.get('/assignments/:id/export', teacherAuth, async (req, res) => {
       return res.status(403).json({ message: 'You are not assigned to this course' });
     }
 
-    const feedbacks = await Feedback.find({
-      teacher: req.teacherId,
-      courseName: assignment.courseName
-    }).populate('department', 'name code').sort({ createdAt: 1 });
+    const feedbacks = await Feedback.find(Feedback.filterForAssignment(assignment))
+      .populate('department', 'name code').sort({ createdAt: 1 });
 
     const buffer = await generateFeedbackExcel({ assignment, feedbacks });
     const filename = `Student_Feedback_${assignment.courseName.replace(/[^a-zA-Z0-9]/g, '_')}.xlsx`;
@@ -650,10 +661,8 @@ router.get('/assignments/:id/export-doc', teacherAuth, async (req, res) => {
       return res.status(403).json({ message: 'You are not assigned to this course' });
     }
 
-    const feedbacks = await Feedback.find({
-      teacher: req.teacherId,
-      courseName: assignment.courseName
-    }).populate('department', 'name code').sort({ createdAt: 1 });
+    const feedbacks = await Feedback.find(Feedback.filterForAssignment(assignment))
+      .populate('department', 'name code').sort({ createdAt: 1 });
 
     const buffer = await generateFeedbackWord({ assignment, feedbacks });
     const filename = `Final_Feedback_${assignment.courseName.replace(/[^a-zA-Z0-9]/g, '_')}.docx`;

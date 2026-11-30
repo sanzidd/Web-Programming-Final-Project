@@ -136,6 +136,7 @@ exports.getTrends = async (req, res) => {
     });
 
     const trends = Object.values(monthlyData)
+      .filter(m => m.count > 0)
       .sort((a, b) => a.month.localeCompare(b.month))
       .map(m => ({
         month: m.month,
@@ -174,6 +175,7 @@ exports.getTeacherAnalytics = async (req, res) => {
     });
 
     const trends = Object.values(monthlyData)
+      .filter(m => m.count > 0)
       .sort((a, b) => a.month.localeCompare(b.month))
       .map(m => ({
         month: m.month,

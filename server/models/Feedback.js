@@ -38,6 +38,8 @@ const coFeedbackSchema = new mongoose.Schema({
 const feedbackSchema = new mongoose.Schema({
   teacher: { type: mongoose.Schema.Types.ObjectId, ref: 'Teacher', required: true },
   department: { type: mongoose.Schema.Types.ObjectId, ref: 'Department', required: true },
+  // Course assignment (course + series) the feedback belongs to. Identifies the course, not the student.
+  assignment: { type: mongoose.Schema.Types.ObjectId, ref: 'CourseAssignment' },
   courseName: { type: String, required: true },
   
   // Course Content & Organisation
@@ -95,5 +97,19 @@ const feedbackSchema = new mongoose.Schema({
 feedbackSchema.index({ teacher: 1, createdAt: -1 });
 feedbackSchema.index({ department: 1, createdAt: -1 });
 feedbackSchema.index({ createdAt: -1 });
+feedbackSchema.index({ assignment: 1 });
+
+/**
+ * Query filter for the feedback of one course assignment (one course for one series).
+ * Feedback saved before the `assignment` link existed is matched the old way
+ * (same teacher and course name), so earlier submissions still appear in reports.
+ */
+feedbackSchema.statics.filterForAssignment = function (assignment) {
+  const assignmentId = assignment?._id || assignment;
+  const teacherId = assignment?.teacher?._id || assignment?.teacher;
+  const legacy = { assignment: { $exists: false }, courseName: assignment?.courseName };
+  if (teacherId) legacy.teacher = teacherId;
+  return { $or: [{ assignment: assignmentId }, legacy] };
+};
 
 module.exports = mongoose.model('Feedback', feedbackSchema);

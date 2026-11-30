@@ -18,7 +18,9 @@ export default function ProtectedRoute({ children, requireAdmin, requireTeacher,
   }
 
   if (!isAuthenticated) {
-    return <Navigate to="/" replace />;
+    // Send signed-out visitors to the login page of the area they tried to open.
+    const loginPath = requireStudent ? '/student/login' : requireTeacher ? '/teacher/login' : '/login';
+    return <Navigate to={loginPath} replace />;
   }
 
   if (requireAdmin && !isAdmin) {

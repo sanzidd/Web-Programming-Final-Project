@@ -35,10 +35,8 @@ async function sendReportForAssignment(assignmentId) {
   }
 
   // Fetch feedbacks for this teacher and course
-  const feedbacks = await Feedback.find({
-    teacher: assignment.teacher._id,
-    courseName: assignment.courseName
-  }).populate('department', 'name code').sort({ createdAt: 1 });
+  const feedbacks = await Feedback.find(Feedback.filterForAssignment(assignment))
+    .populate('department', 'name code').sort({ createdAt: 1 });
 
   // Generate Excel buffer
   const buffer = await generateFeedbackExcel({ assignment, feedbacks });

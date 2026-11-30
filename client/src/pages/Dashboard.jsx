@@ -147,8 +147,15 @@ export default function Dashboard() {
     );
     if (!confirmed) return;
 
+    const typed = window.prompt('This cannot be undone. Type RESET (in capital letters) to permanently delete all students and feedback.');
+    if (typed === null) return;
+    if (typed.trim() !== 'RESET') {
+      toast.error('Reset cancelled: confirmation text did not match "RESET".');
+      return;
+    }
+
     try {
-      const res = await api.post('/admin/reset-test-data');
+      const res = await api.post('/admin/reset-test-data', { confirm: 'RESET' });
       toast.success(res.data.message || 'All test students and feedbacks cleared!');
       fetchData();
     } catch (err) {

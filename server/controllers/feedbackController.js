@@ -1,38 +1,14 @@
+const mongoose = require('mongoose');
 const Feedback = require('../models/Feedback');
 const Teacher = require('../models/Teacher');
 const FeedbackLog = require('../models/FeedbackLog');
 const CourseAssignment = require('../models/CourseAssignment');
 const FeedbackConfig = require('../models/FeedbackConfig');
 const Student = require('../models/Student');
-const Department = require('../models/Department');
 const ReviewSession = require('../models/ReviewSession');
 const { aggregateScores } = require('../utils/feedbackScores');
 const { resolveCOQuestionText } = require('../services/reportSectionBuilder');
-
-/**
- * Helper to generate all common variants of a series string
- */
-function getSeriesMatchVariants(inputSeries) {
-  if (!inputSeries) return ['all', 'All', '*', ''];
-  const raw = String(inputSeries).trim();
-  const digits = raw.replace(/\D/g, '');
-  const variants = new Set(['all', 'All', '*', '', raw, raw.toLowerCase()]);
-
-  if (digits.length >= 2) {
-    const s2 = digits.slice(-2);
-    const s4 = `20${s2}`;
-    variants.add(s2);
-    variants.add(s4);
-    variants.add(`Series ${s2}`);
-    variants.add(`series ${s2}`);
-    variants.add(`Series ${s4}`);
-    variants.add(`series ${s4}`);
-    variants.add(`'${s2}`);
-    variants.add(`Batch ${s2}`);
-    variants.add(`Batch ${s4}`);
-  }
-  return Array.from(variants);
-}
+const { resolveStudentScope, seriesFromRoll, seriesMatches } = require('../utils/rollUtils');
 
 // Get current review session status (public/student accessible)
 exports.getSessionStatus = async (req, res) => {
@@ -64,68 +40,25 @@ exports.getFeedbackQuestions = async (req, res) => {
 // Get assignments eligible for current student
 exports.getMyAssignments = async (req, res) => {
   try {
-    if (!req.studentId) {
-      return res.status(401).json({ message: 'Student authentication required' });
-    }
     const student = await Student.findById(req.studentId);
     if (!student) {
-      return res.status(404).json({ message: 'Student profile not found' });
+      return res.status(401).json({ message: 'Your student account no longer exists. Please register or log in again.' });
     }
 
-    const rawSeries = String(student.series || (student.roll && student.roll.length >= 2 ? student.roll.substring(0, 2) : '')).trim();
-    const digits = rawSeries.replace(/\D/g, '');
-    const s2 = digits.length >= 2 ? digits.slice(-2) : rawSeries;
-    const seriesVariants = getSeriesMatchVariants(s2 || rawSeries);
-
-    const seriesQuery = {
-      $or: [
-        { series: { $in: seriesVariants } },
-        ...(s2 ? [{ series: new RegExp(`(^|\\b|20)?${s2}(\\b|$)`, 'i') }] : [])
-      ]
-    };
-
-    let studentDeptId = student.department;
-    if (studentDeptId) {
-      const deptExists = await Department.findById(studentDeptId);
-      if (!deptExists) studentDeptId = null;
-    }
-
-    if (!studentDeptId && student.roll && student.roll.length >= 4) {
-      const deptDigits = student.roll.substring(2, 4);
-      const deptCodeMap = {
-        '01': 'CE',
-        '02': 'EEE',
-        '03': 'ME',
-        '04': 'ETE',
-        '05': 'CSE',
-        '06': 'IPE',
-        '07': 'MTE',
-        '08': 'MSE',
-        '09': 'CHE',
-        '10': 'CME',
-        '11': 'URP',
-        '12': 'BECM',
-        '13': 'ARCH'
-      };
-      const code = deptCodeMap[deptDigits];
-      if (code) {
-        const foundDept = await Department.findOne({ code });
-        if (foundDept) {
-          studentDeptId = foundDept._id;
-          student.department = foundDept._id;
-          if (!student.series && s2) student.series = s2;
-          await student.save();
-        }
-      }
+    // Series and department come from the roll number, which the student cannot change.
+    const { series, departmentId } = await resolveStudentScope(student);
+    const rollSeries = seriesFromRoll(student.roll);
+    const needsSync = (departmentId && String(student.department || '') !== String(departmentId)) ||
+      (rollSeries && student.series !== rollSeries);
+    if (needsSync) {
+      if (departmentId) student.department = departmentId;
+      if (rollSeries) student.series = rollSeries;
+      await student.save();
     }
 
     let assignments = [];
-    if (studentDeptId) {
-      assignments = await CourseAssignment.find({
-        isActive: true,
-        department: studentDeptId,
-        ...seriesQuery
-      })
+    if (departmentId && series) {
+      const candidates = await CourseAssignment.find({ isActive: true, department: departmentId })
         .populate('department', 'name code')
         .populate('teacherDepartment', 'name code')
         .populate({
@@ -134,21 +67,7 @@ exports.getMyAssignments = async (req, res) => {
           populate: { path: 'department', select: 'name code' }
         })
         .sort({ courseCode: 1, courseName: 1 });
-    }
-
-    if (!studentDeptId && s2) {
-      assignments = await CourseAssignment.find({
-        isActive: true,
-        ...seriesQuery
-      })
-        .populate('department', 'name code')
-        .populate('teacherDepartment', 'name code')
-        .populate({
-          path: 'teacher',
-          select: 'name designation email courses department',
-          populate: { path: 'department', select: 'name code' }
-        })
-        .sort({ courseCode: 1, courseName: 1 });
+      assignments = candidates.filter(a => a.teacher && seriesMatches(a.series, series));
     }
 
     const feedbackLogs = await FeedbackLog.find({ student: req.studentId }).select('assignment');
@@ -228,66 +147,49 @@ exports.submitFeedback = async (req, res) => {
     const {
       assignmentId,
       teacher,
-      department,
       courseName,
       courseContentOrg = {},
       coFeedback = [],
       academicFacilities = {},
       courseTeacherEval = {},
       customSections = []
-    } = req.body;
+    } = req.body || {};
 
-    if (!teacher || !department) {
-      return res.status(400).json({ message: 'Teacher and Department are required.' });
+    // The student must still exist: a token issued before the account was deleted is not enough.
+    const student = await Student.findById(req.studentId);
+    if (!student) {
+      return res.status(401).json({ message: 'Your student account no longer exists. Please register or log in again.' });
+    }
+    const { series, departmentId } = await resolveStudentScope(student);
+
+    // Resolve the course assignment this feedback is about.
+    let targetAssignment = null;
+    if (assignmentId) {
+      if (!mongoose.isValidObjectId(assignmentId)) {
+        return res.status(400).json({ message: 'Invalid course assignment.' });
+      }
+      targetAssignment = await CourseAssignment.findById(assignmentId);
+    } else if (teacher && courseName && mongoose.isValidObjectId(teacher)) {
+      const candidates = await CourseAssignment.find({ isActive: true, teacher, courseName: String(courseName).trim(), department: departmentId });
+      targetAssignment = candidates.find(c => seriesMatches(c.series, series)) || null;
     }
 
-    // Eligibility & Deadline check first so expired deadlines immediately return 403
-    let targetAssignment = null;
-    if (req.studentId) {
-      const student = await Student.findById(req.studentId);
-      if (student) {
-        const rawSeries = String(student.series || (student.roll && student.roll.length >= 2 ? student.roll.substring(0, 2) : '')).trim();
-        const digits = rawSeries.replace(/\D/g, '');
-        const s2 = digits.length >= 2 ? digits.slice(-2) : rawSeries;
-        const seriesVariants = getSeriesMatchVariants(s2 || rawSeries);
-
-        if (assignmentId) {
-          targetAssignment = await CourseAssignment.findById(assignmentId);
-        } else {
-          targetAssignment = await CourseAssignment.findOne({
-            isActive: true,
-            teacher,
-            courseName,
-            $or: [
-              { series: { $in: seriesVariants } },
-              ...(s2 ? [{ series: new RegExp(`(^|\\b|20)?${s2}(\\b|$)`, 'i') }] : [])
-            ]
-          });
-        }
-
-        if (!targetAssignment || !targetAssignment.isActive) {
-          return res.status(403).json({ message: 'You are not eligible to review this course/teacher because it is not currently active.' });
-        }
-        if (CourseAssignment.isDeadlinePassed(targetAssignment)) {
-          return res.status(403).json({
-            message: 'The feedback deadline for this course has passed. The review session is closed.',
-            isClosed: true,
-            isDeadlinePassed: true
-          });
-        }
-        if (targetAssignment.isReviewSessionOpen === false) {
-          return res.status(403).json({ message: 'The feedback session for this course is currently closed.', isClosed: true });
-        }
-      }
-    } else if (assignmentId) {
-      targetAssignment = await CourseAssignment.findById(assignmentId);
-      if (targetAssignment && CourseAssignment.isDeadlinePassed(targetAssignment)) {
-        return res.status(403).json({
-          message: 'The feedback deadline for this course has passed. The review session is closed.',
-          isClosed: true,
-          isDeadlinePassed: true
-        });
-      }
+    // Eligibility: active, same department as the student, and the student's series.
+    const eligible = targetAssignment && targetAssignment.isActive &&
+      departmentId && String(targetAssignment.department) === String(departmentId) &&
+      seriesMatches(targetAssignment.series, series);
+    if (!eligible) {
+      return res.status(403).json({ message: 'You are not eligible to review this course/teacher because it is not assigned to your department and series.' });
+    }
+    if (CourseAssignment.isDeadlinePassed(targetAssignment)) {
+      return res.status(403).json({
+        message: 'The feedback deadline for this course has passed. The review session is closed.',
+        isClosed: true,
+        isDeadlinePassed: true
+      });
+    }
+    if (targetAssignment.isReviewSessionOpen === false) {
+      return res.status(403).json({ message: 'The feedback session for this course is currently closed.', isClosed: true });
     }
 
     const cfg = await FeedbackConfig.getConfig();
@@ -303,18 +205,21 @@ exports.submitFeedback = async (req, res) => {
       return res.status(400).json({ message: ccCheck.message });
     }
 
-    // 2. Validate CO section(s)
-    const coQuestions = cfg.coSection?.questions || [];
-    const normalizedCOs = [];
+    // 2. Validate CO section(s): every CO of the assignment must be answered.
+    const coQuestions = (cfg.coSection?.questions || []).filter(q => q && String(q.text || '').trim());
+    const assignmentCOs = Array.isArray(targetAssignment.courseOutcomes) ? targetAssignment.courseOutcomes : [];
     const submittedCOList = Array.isArray(coFeedback) ? coFeedback : [];
+    const normalizedCOs = [];
 
-    if (coQuestions.length > 0 && submittedCOList.length > 0) {
-      for (const co of submittedCOList) {
-        const coNum = Number(co.coNumber) || 1;
+    if (coQuestions.length > 0) {
+      for (let idx = 0; idx < assignmentCOs.length; idx++) {
+        const assignmentCO = assignmentCOs[idx];
+        const coNum = Number(assignmentCO.coNumber) || idx + 1;
+        const submitted = submittedCOList.find(c => c && Number(c.coNumber) === coNum) || {};
         const coCheck = normalizeSectionResponses(
           coQuestions,
-          co.responses,
-          [co.q1_contentAligned, co.q2_methodsEffective, co.q3_assessmentAppropriate],
+          submitted.responses,
+          [submitted.q1_contentAligned, submitted.q2_methodsEffective, submitted.q3_assessmentAppropriate],
           (tmpl) => resolveCOQuestionText(tmpl, coNum)
         );
         if (!coCheck.valid) {
@@ -322,23 +227,13 @@ exports.submitFeedback = async (req, res) => {
         }
         normalizedCOs.push({
           coNumber: coNum,
-          coTitle: clean(co.coTitle),
-          coDescription: clean(co.coDescription),
+          coTitle: clean(assignmentCO.title),
+          coDescription: clean(assignmentCO.description),
           responses: coCheck.responses,
           q1_contentAligned: coCheck.responses[0]?.score,
           q2_methodsEffective: coCheck.responses[1]?.score,
           q3_assessmentAppropriate: coCheck.responses[2]?.score,
-          comment: clean(co.comment)
-        });
-      }
-    } else if (submittedCOList.length > 0) {
-      for (const co of submittedCOList) {
-        normalizedCOs.push({
-          coNumber: Number(co.coNumber) || 1,
-          coTitle: clean(co.coTitle),
-          coDescription: clean(co.coDescription),
-          responses: [],
-          comment: clean(co.comment)
+          comment: clean(submitted.comment)
         });
       }
     }
@@ -376,50 +271,62 @@ exports.submitFeedback = async (req, res) => {
       }
       normalizedCustomSections.push({
         sectionId: cfgSec.id,
-        sectionTitle: cfgSec.title,
+        title: cfgSec.title,
         scaleType: cfgSec.scaleType === 'rating' ? 'rating' : 'likert',
         responses: customCheck.responses,
         comment: clean(submittedSec.comment)
       });
     }
 
-    // Duplicate prevention: check studentId + assignmentId in FeedbackLog
-    if (req.studentId && targetAssignment) {
-      const existing = await FeedbackLog.findOne({ student: req.studentId, assignment: targetAssignment._id });
-      if (existing) {
+    // Duplicate prevention. The unique (student, assignment) index makes this atomic,
+    // so two simultaneous submissions cannot both succeed.
+    let log;
+    try {
+      log = await FeedbackLog.create({ student: student._id, assignment: targetAssignment._id });
+    } catch (err) {
+      if (err && err.code === 11000) {
         return res.status(409).json({ message: 'You have already submitted feedback for this course' });
       }
-      await FeedbackLog.create({ student: req.studentId, assignment: targetAssignment._id });
+      throw err;
     }
 
-    const feedback = await Feedback.create({
-      teacher,
-      department,
-      courseName: clean(courseName) || targetAssignment?.courseName || 'Course',
-      courseContentOrg: {
-        responses: ccCheck.responses,
-        ...(ccCheck.responses[0] ? { q1_upToDate: ccCheck.responses[0].score } : {}),
-        comment: clean(courseContentOrg?.comment),
-      },
-      coFeedback: normalizedCOs,
-      academicFacilities: {
-        responses: facCheck.responses,
-        ...(facCheck.responses[0] ? { q1_infrastructure: facCheck.responses[0].score } : {}),
-        comment: clean(academicFacilities?.comment),
-      },
-      courseTeacherEval: {
-        responses: ctCheck.responses,
-        ...(ctCheck.responses[0] ? { rating: ctCheck.responses[0].score } : {}),
-        comment: clean(courseTeacherEval?.comment),
-      },
-      customSections: normalizedCustomSections,
-      sentiment: null,
-    });
+    // Teacher, department and course always come from the verified assignment, never from the client.
+    let feedback;
+    try {
+      feedback = await Feedback.create({
+        teacher: targetAssignment.teacher,
+        department: targetAssignment.department,
+        assignment: targetAssignment._id,
+        courseName: targetAssignment.courseName,
+        courseContentOrg: {
+          responses: ccCheck.responses,
+          ...(ccCheck.responses[0] ? { q1_upToDate: ccCheck.responses[0].score } : {}),
+          comment: clean(courseContentOrg?.comment),
+        },
+        coFeedback: normalizedCOs,
+        academicFacilities: {
+          responses: facCheck.responses,
+          ...(facCheck.responses[0] ? { q1_infrastructure: facCheck.responses[0].score } : {}),
+          comment: clean(academicFacilities?.comment),
+        },
+        courseTeacherEval: {
+          responses: ctCheck.responses,
+          ...(ctCheck.responses[0] ? { rating: ctCheck.responses[0].score } : {}),
+          comment: clean(courseTeacherEval?.comment),
+        },
+        customSections: normalizedCustomSections,
+        sentiment: null,
+      });
+    } catch (err) {
+      // Do not leave the student locked out if the feedback itself could not be saved.
+      await FeedbackLog.deleteOne({ _id: log._id }).catch(() => {});
+      throw err;
+    }
 
-    const allFeedbacks = await Feedback.find({ teacher }).lean();
+    const allFeedbacks = await Feedback.find({ teacher: targetAssignment.teacher }).lean();
     const agg = aggregateScores(allFeedbacks);
 
-    await Teacher.findByIdAndUpdate(teacher, {
+    await Teacher.findByIdAndUpdate(targetAssignment.teacher, {
       avgRating: agg.avgRating,
       avgCourseContent: agg.avgCourseContent,
       avgFacilities: agg.avgFacilities,
@@ -428,7 +335,7 @@ exports.submitFeedback = async (req, res) => {
       totalFeedbacks: allFeedbacks.length,
     });
 
-    res.status(201).json({ message: 'Feedback submitted successfully!', feedback });
+    res.status(201).json({ message: 'Feedback submitted successfully!', feedbackId: feedback._id });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }

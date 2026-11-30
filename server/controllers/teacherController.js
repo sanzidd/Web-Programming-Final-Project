@@ -1,4 +1,27 @@
 const Teacher = require('../models/Teacher');
+const Department = require('../models/Department');
+const Feedback = require('../models/Feedback');
+const { aggregateScores } = require('../utils/feedbackScores');
+
+// Public aggregate numbers for the home page (no per-teacher data)
+exports.getPublicStats = async (req, res) => {
+  try {
+    const [teachers, departments, feedbackDocs] = await Promise.all([
+      Teacher.countDocuments(),
+      Department.countDocuments(),
+      Feedback.find().select('courseContentOrg coFeedback academicFacilities courseTeacherEval customSections teachingLearning').lean(),
+    ]);
+    const agg = aggregateScores(feedbackDocs);
+    res.json({
+      teachers,
+      departments,
+      feedbacks: feedbackDocs.length,
+      avgRating: feedbackDocs.length > 0 ? agg.avgRating : null,
+    });
+  } catch (error) {
+    res.status(500).json({ message: error.message });
+  }
+};
 
 // Get all teachers (optionally filter by department)
 exports.getTeachers = async (req, res) => {
@@ -31,7 +54,7 @@ exports.getTeacher = async (req, res) => {
 // Get top rated teachers
 exports.getTopTeachers = async (req, res) => {
   try {
-    const limit = parseInt(req.query.limit) || 5;
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 5, 1), 50);
     const teachers = await Teacher.find({ totalFeedbacks: { $gt: 0 } })
       .populate('department', 'name code')
       .sort({ avgRating: -1 })
@@ -45,7 +68,7 @@ exports.getTopTeachers = async (req, res) => {
 // Get bottom rated teachers
 exports.getBottomTeachers = async (req, res) => {
   try {
-    const limit = parseInt(req.query.limit) || 5;
+    const limit = Math.min(Math.max(parseInt(req.query.limit, 10) || 5, 1), 50);
     const teachers = await Teacher.find({ totalFeedbacks: { $gt: 0 } })
       .populate('department', 'name code')
       .sort({ avgRating: 1 })

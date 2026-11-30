@@ -7,12 +7,19 @@ const Admin = require('../models/Admin');
 const { sendPasswordResetEmail } = require('../utils/sendEmail');
 
 const JWT_SECRET = process.env.JWT_SECRET || 'ruet-feedback-secret-key-2026';
+const MAX_CODE_ATTEMPTS = 5;
+
+// A short fingerprint of the current password hash. It is put in the reset token and
+// checked on use: once the password changes, the same token can no longer be used.
+function passwordFingerprint(user) {
+  return String(user.password || '').slice(-16);
+}
 
 /**
  * Helper to find user across models by email and role
  */
 async function findUserByEmailAndRole(email, role) {
-  const cleanEmail = email.toLowerCase().trim();
+  const cleanEmail = String(email).toLowerCase().trim();
   if (role === 'student') {
     const user = await Student.findOne({ email: cleanEmail });
     return { user, role: 'student', title: 'Student' };
@@ -42,8 +49,8 @@ async function findUserByEmailAndRole(email, role) {
 // ══════════════════════════════════════════
 router.post('/request', async (req, res) => {
   try {
-    const { email, role } = req.body;
-    if (!email || !email.trim()) {
+    const { email, role } = req.body || {};
+    if (typeof email !== 'string' || !email.trim()) {
       return res.status(400).json({ message: 'Email address is required' });
     }
 
@@ -56,6 +63,7 @@ router.post('/request', async (req, res) => {
     const code = Math.floor(100000 + Math.random() * 900000).toString();
     user.resetCode = code;
     user.resetCodeExpires = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes expiry
+    user.resetAttempts = 0;
     await user.save();
 
     // Send email with OTP code
@@ -92,8 +100,8 @@ router.post('/request', async (req, res) => {
 // ══════════════════════════════════════════
 router.post('/verify', async (req, res) => {
   try {
-    const { email, role, code } = req.body;
-    if (!email || !code) {
+    const { email, role, code } = req.body || {};
+    if (typeof email !== 'string' || !email.trim() || typeof code !== 'string' || !code.trim()) {
       return res.status(400).json({ message: 'Email and verification code are required' });
     }
 
@@ -102,17 +110,33 @@ router.post('/verify', async (req, res) => {
       return res.status(404).json({ message: 'User not found' });
     }
 
-    if (!user.resetCode || user.resetCode !== code.trim()) {
-      return res.status(400).json({ message: 'Invalid verification code' });
-    }
-
-    if (!user.resetCodeExpires || new Date() > new Date(user.resetCodeExpires)) {
+    if (!user.resetCode || !user.resetCodeExpires || new Date() > new Date(user.resetCodeExpires)) {
       return res.status(400).json({ message: 'Verification code has expired. Please request a new one.' });
     }
 
+    if (user.resetCode !== code.trim()) {
+      // Limit guesses: a 6-digit code could otherwise be brute-forced within its 10 minutes.
+      user.resetAttempts = (user.resetAttempts || 0) + 1;
+      if (user.resetAttempts >= MAX_CODE_ATTEMPTS) {
+        user.resetCode = undefined;
+        user.resetCodeExpires = undefined;
+        await user.save();
+        return res.status(429).json({ message: 'Too many incorrect attempts. Please request a new verification code.' });
+      }
+      await user.save();
+      const left = MAX_CODE_ATTEMPTS - user.resetAttempts;
+      return res.status(400).json({ message: `Invalid verification code. ${left} attempt${left === 1 ? '' : 's'} left.` });
+    }
+
+    // The code is single-use.
+    user.resetCode = undefined;
+    user.resetCodeExpires = undefined;
+    user.resetAttempts = 0;
+    await user.save();
+
     // Generate reset token valid for 15 minutes
     const resetToken = jwt.sign(
-      { email: user.email, role: detectedRole, purpose: 'password_reset' },
+      { email: user.email, role: detectedRole, purpose: 'password_reset', pv: passwordFingerprint(user) },
       JWT_SECRET,
       { expiresIn: '15m' }
     );
@@ -134,8 +158,8 @@ router.post('/verify', async (req, res) => {
 // ══════════════════════════════════════════
 router.post('/reset', async (req, res) => {
   try {
-    const { resetToken, newPassword } = req.body;
-    if (!resetToken || !newPassword) {
+    const { resetToken, newPassword } = req.body || {};
+    if (typeof resetToken !== 'string' || typeof newPassword !== 'string' || !resetToken || !newPassword) {
       return res.status(400).json({ message: 'Reset token and new password are required' });
     }
 
@@ -158,10 +182,16 @@ router.post('/reset', async (req, res) => {
       return res.status(404).json({ message: 'User account not found' });
     }
 
+    // Reject a token that was already used (the password has changed since it was issued).
+    if (decoded.pv !== passwordFingerprint(user)) {
+      return res.status(400).json({ message: 'This reset link has already been used. Please request a new code.' });
+    }
+
     // Update password
     user.password = newPassword;
     user.resetCode = undefined;
     user.resetCodeExpires = undefined;
+    user.resetAttempts = 0;
     if (decoded.role === 'teacher') {
       user.forcePasswordChange = false;
     }

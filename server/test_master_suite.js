@@ -112,18 +112,18 @@ async function runMasterTestSuite() {
 
   // ─── TEST 5: Feedback Submission Flow (OBE & Anonymity) ───────────
   console.log('\n[Test 5] Testing Feedback Submission...');
+  // Build answers from the live questionnaire (current form format).
+  const FeedbackConfig = require('./models/FeedbackConfig');
+  const questionCfg = await FeedbackConfig.getConfig();
+  const answer = (qs, score) => (qs || []).map(q => ({ questionId: q.id, score }));
   const feedbackPayload = {
     assignmentId: assignment._id.toString(),
-    teacher: eteTeacher._id.toString(),
-    department: eteDept._id.toString(),
     courseName: assignment.courseName,
-    courseContentOrg: { q1_objectives: 5, q2_workload: 4, q3_organized: 5, comment: 'Great structure' },
-    coFeedback: [
-      { coNumber: 1, q1_achievement: 5, q2_alignment: 5, q3_assessment: 5, comment: 'Attained' },
-      { coNumber: 2, q1_achievement: 4, q2_alignment: 4, q3_assessment: 5, comment: 'Attained' }
-    ],
-    teachingLearning: { q1_structured: 5, q2_participation: 5, q3_materials: 4, q4_assessment: 5, comment: 'Engaging' },
-    academicFacilities: { q1_environment: 4, q2_classrooms: 4, q3_laboratory: 5, comment: 'Modern lab' }
+    courseContentOrg: { responses: answer(questionCfg.courseContent?.questions, 5), comment: 'Great structure' },
+    coFeedback: (assignment.courseOutcomes || []).map(co => ({ coNumber: co.coNumber, responses: answer(questionCfg.coSection?.questions, 5), comment: 'Attained' })),
+    academicFacilities: { responses: answer(questionCfg.facilities?.questions, 4), comment: 'Modern lab' },
+    courseTeacherEval: { responses: answer(questionCfg.courseTeacher?.questions, 5), comment: 'Engaging' },
+    customSections: (questionCfg.customSections || []).map(sec => ({ sectionId: sec.id, responses: answer(sec.questions, 4) }))
   };
 
   let submitStatusCode = 200;

@@ -13,6 +13,7 @@ const Department = require('../models/Department');
 const { JWT_SECRET } = require('../middleware/auth');
 const { generateFeedbackExcel } = require('../services/excelReportGenerator');
 const { generateFeedbackWord } = require('../services/wordReportGenerator');
+const { seriesMatches, seriesFromRoll } = require('../utils/rollUtils');
 
 function enrichAssignment(doc) {
   if (!doc) return doc;
@@ -65,13 +66,14 @@ async function syncCourseCatalogFromAssignment({ courseCode, courseName, semeste
 // Admin login
 exports.login = async (req, res) => {
   try {
-    const { username, password } = req.body;
+    const { username, password } = req.body || {};
 
-    if (!username || !password) {
+    // Only plain strings are accepted, so a query operator such as {"$ne": null} cannot be injected.
+    if (typeof username !== 'string' || typeof password !== 'string' || !username.trim() || !password) {
       return res.status(400).json({ message: 'Username and password are required' });
     }
 
-    const admin = await Admin.findOne({ username });
+    const admin = await Admin.findOne({ username: username.trim() });
     if (!admin) {
       return res.status(401).json({ message: 'Invalid credentials' });
     }
@@ -467,7 +469,7 @@ exports.changePassword = async (req, res) => {
       return res.status(400).json({ message: 'Current and new passwords are required' });
     }
 
-    if (newPassword.length < 6) {
+    if (typeof newPassword !== 'string' || newPassword.length < 6) {
       return res.status(400).json({ message: 'New password must be at least 6 characters' });
     }
 
@@ -476,9 +478,10 @@ exports.changePassword = async (req, res) => {
       return res.status(404).json({ message: 'Admin not found' });
     }
 
-    const isMatch = await admin.comparePassword(currentPassword);
+    const isMatch = await admin.comparePassword(String(currentPassword));
     if (!isMatch) {
-      return res.status(401).json({ message: 'Incorrect current password' });
+      // 400, not 401: the session is valid, only the typed password is wrong (401 logs the user out).
+      return res.status(400).json({ message: 'Incorrect current password' });
     }
 
     admin.password = newPassword;
@@ -521,14 +524,13 @@ exports.getAssignmentStatus = async (req, res) => {
     if (!assignment) return res.status(404).json({ message: 'Assignment not found' });
 
     const filter = {};
-    if (assignment.series !== 'all' && assignment.series !== '*') {
-      filter.roll = new RegExp(`^${assignment.series}`);
-    }
     if (assignment.department) {
       filter.department = assignment.department;
     }
 
-    const students = await Student.find(filter).select('name roll');
+    // Series may be stored as "22", "2022" or "Series 22"; rolls always start with the 2-digit series.
+    const students = (await Student.find(filter).select('name roll'))
+      .filter(s => seriesMatches(assignment.series, seriesFromRoll(s.roll)));
     const logs = await FeedbackLog.find({ assignment: assignment._id }).select('student');
     const submittedStudentIds = new Set(logs.map(log => log.student.toString()));
 
@@ -676,10 +678,7 @@ exports.exportAssignmentExcel = async (req, res) => {
     const assignment = await CourseAssignment.findById(req.params.id).populate('teacher department');
     if (!assignment) return res.status(404).json({ message: 'Assignment not found' });
 
-    const fbFilter = { courseName: assignment.courseName };
-    if (assignment.teacher?._id) fbFilter.teacher = assignment.teacher._id;
-
-    const feedbacks = await Feedback.find(fbFilter)
+    const feedbacks = await Feedback.find(Feedback.filterForAssignment(assignment))
       .populate('department', 'name code')
       .sort({ createdAt: 1 });
 
@@ -700,10 +699,7 @@ exports.exportAssignmentWord = async (req, res) => {
     const assignment = await CourseAssignment.findById(req.params.id).populate('teacher department');
     if (!assignment) return res.status(404).json({ message: 'Assignment not found' });
 
-    const fbFilter = { courseName: assignment.courseName };
-    if (assignment.teacher?._id) fbFilter.teacher = assignment.teacher._id;
-
-    const feedbacks = await Feedback.find(fbFilter)
+    const feedbacks = await Feedback.find(Feedback.filterForAssignment(assignment))
       .populate('department', 'name code')
       .sort({ createdAt: 1 });
 
@@ -951,6 +947,10 @@ exports.rejectPendingTeacher = async (req, res) => {
 
 exports.resetTestData = async (req, res) => {
   try {
+    // This permanently deletes every student and every feedback, so require an explicit phrase.
+    if (!req.body || req.body.confirm !== 'RESET') {
+      return res.status(400).json({ message: 'Type RESET to confirm deleting all students and feedback.' });
+    }
     const studentResult = await Student.deleteMany({});
     const feedbackResult = await Feedback.deleteMany({});
     const logResult = await FeedbackLog.deleteMany({});

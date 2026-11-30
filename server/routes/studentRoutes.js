@@ -1,8 +1,8 @@
 const express = require('express');
 const jwt = require('jsonwebtoken');
 const Student = require('../models/Student');
-const Department = require('../models/Department');
 const studentAuth = require('../middleware/studentAuth');
+const { seriesFromRoll, departmentFromRoll } = require('../utils/rollUtils');
 
 const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'ruet-feedback-secret-2026';
@@ -10,10 +10,10 @@ const JWT_SECRET = process.env.JWT_SECRET || 'ruet-feedback-secret-2026';
 // POST /api/students/register
 router.post('/register', async (req, res) => {
   try {
-    const { roll, name, email, password, departmentId, series } = req.body;
+    const { roll, name, email, password, departmentId } = req.body || {};
 
     // Validation
-    if (!roll || !name || !email || !password) {
+    if (!roll || typeof name !== 'string' || !name.trim() || typeof email !== 'string' || !email.trim() || typeof password !== 'string') {
       return res.status(400).json({ message: 'Roll number, name, email, and password are required' });
     }
 
@@ -22,6 +22,16 @@ router.post('/register', async (req, res) => {
     }
 
     const trimmedRoll = String(roll).trim();
+    if (!/^\d{6,8}$/.test(trimmedRoll)) {
+      return res.status(400).json({ message: 'Please enter your RUET roll number using digits only (e.g. 2204040)' });
+    }
+
+    // Series and department are encoded in the roll (2204040 -> series 22, dept 04 = ETE).
+    const rollDept = await departmentFromRoll(trimmedRoll);
+    if (rollDept && departmentId && String(departmentId) !== String(rollDept._id)) {
+      return res.status(400).json({ message: `Roll ${trimmedRoll} belongs to the ${rollDept.name} department. Please select ${rollDept.code} or check your roll number.` });
+    }
+    const resolvedDepartment = rollDept ? rollDept._id : (departmentId || undefined);
 
     // Check if roll already exists
     const existingRoll = await Student.findOne({ roll: trimmedRoll });
@@ -30,22 +40,19 @@ router.post('/register', async (req, res) => {
     }
 
     // Check if email already exists
-    const existingEmail = await Student.findOne({ email: email.toLowerCase() });
+    const existingEmail = await Student.findOne({ email: email.trim().toLowerCase() });
     if (existingEmail) {
       return res.status(400).json({ message: 'This email is already registered' });
     }
 
-    // Derive series from roll if not provided
-    const derivedSeries = (series && series.trim()) ? series.trim() : (trimmedRoll.length >= 2 ? trimmedRoll.substring(0, 2) : '');
-
-    // Create student
+    // Create student (series always follows the roll)
     const student = new Student({
       roll: trimmedRoll,
-      name,
-      email: email.toLowerCase(),
+      name: name.trim(),
+      email: email.trim().toLowerCase(),
       password,
-      department: departmentId || undefined,
-      series: derivedSeries,
+      department: resolvedDepartment,
+      series: seriesFromRoll(trimmedRoll),
     });
 
     await student.save();
@@ -81,9 +88,9 @@ router.post('/register', async (req, res) => {
 // POST /api/students/login
 router.post('/login', async (req, res) => {
   try {
-    const { roll, password } = req.body;
+    const { roll, password } = req.body || {};
 
-    if (!roll || !password) {
+    if (!roll || typeof password !== 'string' || !password) {
       return res.status(400).json({ message: 'Roll number and password are required' });
     }
 
@@ -110,23 +117,13 @@ router.post('/login', async (req, res) => {
       }
     }
 
-    // Auto-heal department if missing or orphaned
-    if (!student.department && student.roll && student.roll.length >= 4) {
-      const deptDigits = student.roll.substring(2, 4);
-      const deptCodeMap = {
-        '01': 'CE', '02': 'EEE', '03': 'ME', '04': 'ETE', '05': 'CSE',
-        '06': 'IPE', '07': 'MTE', '08': 'MSE', '09': 'CHE', '10': 'CME',
-        '11': 'URP', '12': 'BECM', '13': 'ARCH'
-      };
-      const code = deptCodeMap[deptDigits];
-      if (code) {
-        const foundDept = await Department.findOne({ code });
-        if (foundDept) {
-          student.department = foundDept._id;
-          await student.save();
-          await student.populate('department', 'name code');
-        }
-      }
+    // Keep the department in line with the roll (fixes missing or mismatched departments)
+    const rollDept = await departmentFromRoll(student.roll);
+    const currentDeptId = student.department?._id || student.department;
+    if (rollDept && String(currentDeptId || '') !== String(rollDept._id)) {
+      student.department = rollDept._id;
+      await student.save();
+      await student.populate('department', 'name code');
     }
 
     // Generate JWT
@@ -172,15 +169,15 @@ router.get('/me', studentAuth, async (req, res) => {
 // PUT /api/students/profile — Update student profile (e.g. department, series)
 router.put('/profile', studentAuth, async (req, res) => {
   try {
-    const { name, departmentId, series } = req.body;
+    const { name } = req.body || {};
     const student = await Student.findById(req.studentId);
     if (!student) {
       return res.status(404).json({ message: 'Student not found' });
     }
 
-    if (name) student.name = name.trim();
-    if (departmentId) student.department = departmentId;
-    if (series) student.series = series.trim();
+    // Series and department are derived from the roll and cannot be edited here,
+    // otherwise a student could unlock other batches' or departments' courses.
+    if (typeof name === 'string' && name.trim()) student.name = name.trim();
 
     await student.save();
     await student.populate('department', 'name code');
@@ -210,7 +207,7 @@ router.post('/change-password', studentAuth, async (req, res) => {
       return res.status(400).json({ message: 'Current password and new password are required' });
     }
 
-    if (newPassword.length < 6) {
+    if (typeof newPassword !== 'string' || newPassword.length < 6) {
       return res.status(400).json({ message: 'New password must be at least 6 characters long' });
     }
 
@@ -219,9 +216,10 @@ router.post('/change-password', studentAuth, async (req, res) => {
       return res.status(404).json({ message: 'Student account not found' });
     }
 
-    const isMatch = await student.comparePassword(currentPassword);
+    const isMatch = await student.comparePassword(String(currentPassword));
     if (!isMatch) {
-      return res.status(401).json({ message: 'Incorrect current password' });
+      // 400, not 401: the session is valid, only the typed password is wrong (401 logs the user out).
+      return res.status(400).json({ message: 'Incorrect current password' });
     }
 
     if (currentPassword === newPassword) {
