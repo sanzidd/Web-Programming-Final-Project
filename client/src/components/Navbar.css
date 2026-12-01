@@ -266,7 +266,7 @@
 }
 
 /* ── Desktop Light Theme Navbar Button System (Guaranteed High Contrast) ── */
-@media (min-width: 769px) {
+@media (min-width: 1024px) {
   /* 1. Student Login Button: Crisp Pure White Badge */
   [data-theme="light"] .navbar #nav-student-login {
     background: #FFFFFF !important;
@@ -339,7 +339,7 @@
 /* ══════════════════════════════════════
    Responsive — Mobile Navigation
    ══════════════════════════════════════ */
-@media (max-width: 768px) {
+@media (max-width: 1023px) {
   .navbar {
     padding: var(--sp-3) 0;
   }

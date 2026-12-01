@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
   MessageSquarePlus, Shield, BarChart3, Users, Star, 
-  Building2, ChevronRight, Sparkles, Lock, Eye,
+  Building2, ChevronRight, ChevronDown, ShieldCheck, Lock, Eye,
   Award, Zap
 } from 'lucide-react';
 import api from '../services/api';
@@ -84,78 +84,65 @@ export default function Home() {
 
   return (
     <div className="home-page">
-      {/* Hero Section */}
-      <section className="hero">
-        <div className="hero-bg-effects">
-          <div className="hero-orb hero-orb-1" />
-          <div className="hero-orb hero-orb-2" />
-          <div className="hero-orb hero-orb-3" />
-          <div className="hero-grid-pattern" />
-        </div>
+      {/* Hero Section — illustrated RUET main gate */}
+      <section className="cg-hero">
+        <picture>
+          <source media="(max-width: 900px)" srcSet="/images/campus-gate-illustrated-1280.webp" />
+          <img
+            className="cg-hero-img"
+            src="/images/campus-gate-illustrated.webp"
+            alt="Illustration of the RUET main gate with students walking in"
+            fetchPriority="high"
+          />
+        </picture>
+        <div className="cg-hero-overlay" />
 
-        <div className="container hero-content">
+        <div className="container cg-hero-content">
           <motion.div
             initial={{ opacity: 0, y: 30 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.7 }}
-            className="hero-text"
+            className="cg-hero-text"
           >
-            <div className="hero-badge">
-              <Sparkles size={14} />
+            <div className="cg-eyebrow">
+              <ShieldCheck size={14} />
               <span>Anonymous & Secure</span>
             </div>
-            <h1 className="hero-title font-display">
+            <h1 className="cg-hero-title font-display">
               Student{' '}
-              <span className="text-gradient">Feedback</span>
-              <span className="hero-dept-title">
+              <span className="cg-highlight">Feedback</span>
+              <span className="cg-dept-title">
                 Department of Electronics and Telecommunication Engineering
               </span>
             </h1>
-            <p className="hero-subtitle">
+            <p className="cg-hero-subtitle">
               Your voice matters. Share honest, anonymous feedback about your courses and teachers 
               to help improve the quality of education in the Department of Electronics and 
               Telecommunication Engineering.
             </p>
-            <div className="hero-actions">
+            <div className="cg-hero-actions">
               <Link to="/feedback" className="btn btn-primary btn-lg" id="hero-cta">
                 <MessageSquarePlus size={20} />
                 Give Feedback
                 <ChevronRight size={18} />
               </Link>
               {!isStudent && (
-                <Link to="/login" className="btn btn-glass btn-lg" id="hero-admin">
+                <Link to="/login" className="btn cg-btn-glass btn-lg" id="hero-admin">
                   <BarChart3 size={18} />
                   Admin Panel
                 </Link>
               )}
             </div>
           </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, scale: 0.9 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.8, delay: 0.2 }}
-            className="hero-visual"
-          >
-            <div className="hero-card-stack">
-              <div className="hero-floating-card card-2">
-                <Shield size={20} className="hero-card-icon emerald" />
-                <div>
-                  <span className="hero-card-value">100%</span>
-                  <span className="hero-card-label">Anonymous</span>
-                </div>
-              </div>
-              <div className="hero-logo-orbit" />
-              <div className="hero-central-graphic">
-                <img src="/ruet-logo.png" alt="Department of Electronics and Telecommunication Engineering Logo" className="hero-logo-img" />
-              </div>
-            </div>
-          </motion.div>
         </div>
+
+        <a href="#stats" className="cg-scroll-cue" aria-label="Scroll down">
+          <ChevronDown size={22} />
+        </a>
       </section>
 
       {/* Stats Section */}
-      <section className="stats-section">
+      <section className="stats-section" id="stats">
         <div className="container">
           <div className="stats-grid">
             <div className="stat-card">
@@ -335,39 +322,34 @@ export default function Home() {
               viewport={{ once: true }}
               className="trust-visual"
             >
-              <motion.div 
-                className="trust-shield-graphic"
-                animate={{ y: [0, -10, 0] }}
-                transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
-                whileHover={{ scale: 1.05 }}
-              >
-                <div className="shield-outer">
-                  <div className="shield-inner">
-                    <Shield size={48} />
-                  </div>
-                </div>
-                <div className="shield-ring ring-1" />
-                <div className="shield-ring ring-2" />
-                <div className="shield-ring ring-3" />
-              </motion.div>
+              <div className="cg-trust-photo">
+                <img src="/images/campus-building.webp" alt="" loading="lazy" />
+                <motion.div
+                  className="cg-trust-badge"
+                  animate={{ y: [0, -8, 0] }}
+                  transition={{ duration: 4, repeat: Infinity, ease: "easeInOut" }}
+                >
+                  <Shield size={40} />
+                </motion.div>
+              </div>
             </motion.div>
           </div>
         </div>
       </section>
 
-      {/* CTA Section */}
-      <section className="cta-section">
-        <div className="container">
+      {/* CTA Section — RUET main gate photo */}
+      <section className="cg-cta">
+        <div className="cg-cta-bg" />
+        <div className="container cg-cta-inner">
           <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            whileInView={{ opacity: 1, scale: 1 }}
+            initial={{ opacity: 0, y: 20 }}
+            whileInView={{ opacity: 1, y: 0 }}
             viewport={{ once: true }}
-            className="cta-card"
           >
-            <h2 className="cta-title font-display">
-              Ready to Make a <span className="text-gradient">Difference</span>?
+            <h2 className="cg-cta-title font-display">
+              Ready to Make a <span className="cg-highlight">Difference</span>?
             </h2>
-            <p className="cta-subtitle">
+            <p className="cg-cta-subtitle">
               Your honest feedback helps teachers grow and improves education for everyone in the Department of Electronics and Telecommunication Engineering.
             </p>
             <Link to="/feedback" className="btn btn-primary btn-lg">

@@ -1,0 +1,671 @@
+/* ════════════════════════════════════════════════════════════════
+   "Campus Gateway" theme
+   ----------------------------------------------------------------
+   Colours are taken from the RUET campus pictures: sky blue, deep
+   campus navy, leaf green and RUET brick. Loaded after every other
+   stylesheet; selectors start with html[data-theme] so they win over
+   the older light-theme patches without editing those files.
+   ════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Design tokens ──────────────────────────────────────────── */
+html[data-theme] {
+  --radius-lg: 0.875rem;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.5rem;
+  --cg-navy: #0B1B33;
+  --cg-sky: #1D5FD1;
+  --cg-sky-2: #2F7BEA;
+  --cg-leaf: #15803D;
+  --cg-brick: #C2552D;
+  --cg-sand: #FBF6EF;
+}
+
+html[data-theme="light"] {
+  --primary-color: #1D5FD1;
+  --primary-color-rgb: 29, 95, 209;
+  --primary-hover: #174DAB;
+  --primary-light: #EEF4FD;
+  --primary-soft: rgba(29, 95, 209, 0.08);
+  --accent-color: #C2552D;
+  --accent-light: #FCEEE7;
+  --ruet-gold: #C2552D;
+  --ruet-gold-dim: rgba(194, 85, 45, 0.10);
+  --ruet-emerald: #15803D;
+  --ruet-emerald-dim: rgba(21, 128, 61, 0.10);
+  --grad-primary: linear-gradient(135deg, #1D5FD1 0%, #2F7BEA 100%);
+  --grad-primary-hover: linear-gradient(135deg, #174DAB 0%, #1D5FD1 100%);
+  --bg-primary: #F4F7FB;
+  --bg-secondary: #EDF2F8;
+  --bg-card: #FFFFFF;
+  --bg-hover: rgba(29, 95, 209, 0.06);
+  --text-primary: #0B1B33;
+  --text-secondary: #33435C;
+  --text-tertiary: #4A5A73;
+  --text-muted: #66758C;
+  --border-subtle: #EDF1F6;
+  --border-default: #E1E7EF;
+  --border-hover: #C9D3E0;
+  --border-active: #1D5FD1;
+  --shadow-sm: 0 1px 2px rgba(11, 27, 51, 0.06);
+  --shadow-md: 0 1px 2px rgba(11, 27, 51, 0.05), 0 6px 18px -6px rgba(11, 27, 51, 0.10);
+  --shadow-lg: 0 2px 4px rgba(11, 27, 51, 0.05), 0 16px 36px -12px rgba(11, 27, 51, 0.16);
+  --shadow-xl: 0 4px 8px rgba(11, 27, 51, 0.06), 0 28px 56px -16px rgba(11, 27, 51, 0.22);
+}
+
+/* ── 2. Base ───────────────────────────────────────────────────── */
+html[data-theme="light"] body {
+  background-color: var(--bg-primary) !important;
+  background-image:
+    radial-gradient(1200px 500px at 85% -10%, rgba(47, 123, 234, 0.08), transparent 60%),
+    radial-gradient(900px 400px at -10% 20%, rgba(194, 85, 45, 0.05), transparent 60%) !important;
+  background-attachment: fixed !important;
+  color: var(--text-primary) !important;
+}
+
+html[data-theme] .font-display,
+html[data-theme] h1, html[data-theme] h2 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+}
+html[data-theme] h3 { font-family: var(--font-body); font-weight: 700; letter-spacing: 0; }
+html[data-theme] body { font-size: 1.0625rem; }
+
+/* Numbers read best in the text face with even-width digits */
+html[data-theme] .stat-value,
+html[data-theme] .td-stat-value,
+html[data-theme] .student-stat-val,
+html[data-theme] .kpi-value {
+  font-family: var(--font-body) !important;
+  font-weight: 700 !important;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+}
+
+/* Solid brand colours instead of gradient-filled text */
+html[data-theme] .text-gradient,
+html[data-theme] .text-gradient-emerald {
+  background: none !important;
+  -webkit-text-fill-color: currentColor !important;
+}
+html[data-theme="light"] .text-gradient { color: var(--primary-color) !important; }
+html[data-theme="dark"] .text-gradient { color: var(--ruet-gold) !important; }
+html[data-theme] .text-gradient-emerald { color: var(--ruet-emerald) !important; }
+
+/* ── 3. Buttons, cards, inputs ─────────────────────────────────── */
+html[data-theme="light"] .btn { border-radius: 999px; }
+html[data-theme="light"] .btn-primary {
+  background: var(--grad-primary) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 6px 18px -6px rgba(29, 95, 209, 0.55) !important;
+}
+html[data-theme="light"] .btn-primary:hover {
+  background: var(--grad-primary-hover) !important;
+  box-shadow: 0 10px 24px -8px rgba(29, 95, 209, 0.6) !important;
+}
+html[data-theme="light"] .btn-outline {
+  border-radius: 999px;
+}
+
+html[data-theme="light"] .glass-card,
+html[data-theme="light"] .kpi-card,
+html[data-theme="light"] .card {
+  border-radius: var(--radius-xl) !important;
+  border-color: var(--border-default) !important;
+  box-shadow: var(--shadow-md) !important;
+}
+html[data-theme="light"] .glass-card:hover,
+html[data-theme="light"] .kpi-card:hover {
+  box-shadow: var(--shadow-lg) !important;
+}
+
+html[data-theme="light"] .form-input:focus,
+html[data-theme="light"] .form-select:focus,
+html[data-theme="light"] textarea:focus {
+  border-color: var(--cg-sky) !important;
+  box-shadow: 0 0 0 4px rgba(29, 95, 209, 0.12) !important;
+}
+
+/* ── 4. Navbar: frosted glass; transparent over the home hero ── */
+html[data-theme="light"] .navbar,
+html[data-theme="light"] .navbar-scrolled,
+html[data-theme="light"] .navbar-other,
+html[data-theme="light"] .navbar-home {
+  /* solid white: a see-through bar turns grey over the dark login photos */
+  background: #FFFFFF !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  border-bottom: 1px solid #E3E8EF !important;
+  box-shadow: 0 6px 24px -14px rgba(11, 27, 51, 0.25) !important;
+}
+html[data-theme="light"] .navbar-brand-name { color: var(--cg-navy) !important; text-shadow: none !important; font-family: var(--font-display); }
+html[data-theme="light"] .navbar-brand-sub { color: var(--text-muted) !important; }
+/* even line breaks for the two-line subtitle (no lone last word) */
+html[data-theme] .navbar-brand-sub { max-width: 230px !important; text-wrap: balance; }
+html[data-theme="light"] .navbar-link { color: var(--text-secondary) !important; border-radius: 999px; }
+html[data-theme="light"] .navbar-link:hover { background: var(--primary-light) !important; color: var(--cg-sky) !important; }
+html[data-theme="light"] .navbar-link.active {
+  background: var(--primary-light) !important;
+  color: var(--cg-sky) !important;
+  box-shadow: inset 0 0 0 1px rgba(29, 95, 209, 0.18) !important;
+}
+html[data-theme="light"] .theme-toggle-btn {
+  background: #FFFFFF !important;
+  border-color: var(--border-default) !important;
+  color: var(--text-secondary) !important;
+}
+html[data-theme="light"] .theme-toggle-btn:hover { border-color: var(--border-hover) !important; }
+html[data-theme="light"] .navbar-toggle { color: var(--cg-navy) !important; }
+
+@media (min-width: 1024px) {
+  html[data-theme="light"] .navbar #nav-student-login {
+    background: var(--grad-primary) !important;
+    color: #FFFFFF !important;
+    border: none !important;
+    box-shadow: 0 6px 16px -6px rgba(29, 95, 209, 0.55) !important;
+  }
+  html[data-theme="light"] .navbar #nav-teacher-login {
+    background: #FFFFFF !important;
+    color: var(--cg-brick) !important;
+    border: 1.5px solid rgba(194, 85, 45, 0.45) !important;
+    box-shadow: none !important;
+  }
+  html[data-theme="light"] .navbar #nav-teacher-login:hover { background: var(--accent-light) !important; }
+  html[data-theme="light"] .navbar #nav-login,
+  html[data-theme="light"] .navbar #nav-logout {
+    background: #FFFFFF !important;
+    color: var(--cg-navy) !important;
+    border: 1.5px solid var(--border-default) !important;
+    box-shadow: none !important;
+  }
+}
+
+/* Home page, not scrolled: transparent bar with white text over the photo */
+html[data-theme] .navbar-home.navbar-transparent {
+  background: linear-gradient(180deg, rgba(7, 18, 36, 0.55) 0%, rgba(7, 18, 36, 0) 100%) !important;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  /* no border: a transparent border would show the gradient tiled into it as a dark line */
+  border-bottom: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme] .navbar-home.navbar-transparent .navbar-brand-name { color: #FFFFFF !important; }
+html[data-theme] .navbar-home.navbar-transparent .navbar-brand-sub { color: rgba(255, 255, 255, 0.78) !important; }
+html[data-theme] .navbar-home.navbar-transparent .navbar-link { color: rgba(255, 255, 255, 0.92) !important; }
+html[data-theme] .navbar-home.navbar-transparent .navbar-link:hover,
+html[data-theme] .navbar-home.navbar-transparent .navbar-link.active {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #FFFFFF !important;
+  box-shadow: none !important;
+}
+html[data-theme] .navbar-home.navbar-transparent .theme-toggle-btn {
+  background: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.35) !important;
+  color: #FFFFFF !important;
+}
+html[data-theme] .navbar-home.navbar-transparent .navbar-toggle { color: #FFFFFF !important; }
+@media (min-width: 1024px) {
+  html[data-theme] .navbar-home.navbar-transparent #nav-teacher-login,
+  html[data-theme] .navbar-home.navbar-transparent #nav-login,
+  html[data-theme] .navbar-home.navbar-transparent #nav-logout {
+    background: rgba(255, 255, 255, 0.12) !important;
+    color: #FFFFFF !important;
+    border: 1.5px solid rgba(255, 255, 255, 0.45) !important;
+  }
+}
+
+/* ── 5. Home: hero ─────────────────────────────────────────────── */
+.cg-hero {
+  position: relative;
+  /* full screen: the stats start below the fold, as in the original design */
+  min-height: 100vh;
+  min-height: 100svh;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  padding: 120px 0 104px;
+  color: #FFFFFF;
+  isolation: isolate;
+}
+.cg-hero-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 22% 55%;
+  z-index: -2;
+  transform: scale(1.02);
+  animation: cg-slow-zoom 18s ease-out forwards;
+}
+@keyframes cg-slow-zoom { to { transform: scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .cg-hero-img { animation: none; } }
+.cg-hero-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(90deg, rgba(7, 18, 36, 0.92) 0%, rgba(7, 18, 36, 0.82) 34%, rgba(7, 18, 36, 0.45) 56%, rgba(7, 18, 36, 0.08) 78%, rgba(7, 18, 36, 0) 100%),
+    linear-gradient(0deg, rgba(7, 18, 36, 0.55) 0%, rgba(7, 18, 36, 0) 35%);
+}
+.cg-hero-content { position: relative; width: 100%; }
+.cg-hero-text { max-width: 620px; }
+.cg-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase; /* same as the original badge */
+  margin-bottom: 22px;
+}
+.cg-hero-title {
+  font-size: clamp(2.4rem, 5.2vw, 4.1rem);
+  line-height: 1.04;
+  font-weight: 700;
+  color: #FFFFFF;
+  margin-bottom: 20px;
+  text-shadow: 0 2px 24px rgba(0, 0, 0, 0.25);
+}
+.cg-highlight { color: #9CCBFF; }
+.cg-dept-title {
+  display: block;
+  text-wrap: balance;
+  margin-top: 14px;
+  font-size: clamp(1.1rem, 1.9vw, 1.55rem);
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: rgba(255, 255, 255, 0.92);
+  max-width: 560px;
+}
+.cg-hero-subtitle {
+  font-size: clamp(1rem, 1.4vw, 1.15rem);
+  line-height: 1.65;
+  color: rgba(255, 255, 255, 0.88);
+  margin-bottom: 30px;
+  max-width: 560px;
+}
+.cg-hero-actions { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 30px; }
+.cg-hero-actions .btn-lg { padding: 0.9rem 1.6rem; font-size: 1rem; border-radius: 999px; }
+.cg-btn-glass {
+  background: rgba(255, 255, 255, 0.14) !important;
+  color: #FFFFFF !important;
+  border: 1.5px solid rgba(255, 255, 255, 0.45) !important;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.cg-btn-glass:hover { background: rgba(255, 255, 255, 0.24) !important; transform: translateY(-2px); }
+/* Stats: their own section directly below the full-screen hero */
+html[data-theme] .stats-section {
+  position: relative;
+  z-index: 2;
+  margin-top: 0;
+  padding: 72px 0 16px !important;
+  background: transparent !important;
+  scroll-margin-top: 72px;
+}
+
+/* Small "scroll down" arrow at the bottom of the hero */
+.cg-scroll-cue {
+  position: absolute;
+  left: 50%;
+  bottom: 28px;
+  transform: translateX(-50%);
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #FFFFFF;
+  border: 1.5px solid rgba(255, 255, 255, 0.45);
+  background: rgba(255, 255, 255, 0.1);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  transition: background var(--transition-fast);
+  animation: cg-bob 2.4s ease-in-out infinite;
+}
+.cg-scroll-cue:hover { background: rgba(255, 255, 255, 0.22); }
+@keyframes cg-bob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 6px); } }
+@media (prefers-reduced-motion: reduce) { .cg-scroll-cue { animation: none; } }
+html[data-theme] .stats-grid { gap: 18px; }
+html[data-theme="light"] .stat-card {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: var(--radius-xl) !important;
+  box-shadow: var(--shadow-lg) !important;
+  padding: 24px 20px !important;
+}
+
+/* ── 6. Home: sections ─────────────────────────────────────────── */
+html[data-theme] .section-title { font-weight: 700; }
+html[data-theme="light"] .section-badge,
+html[data-theme="light"] .badge-gold {
+  background: var(--accent-light) !important;
+  color: var(--cg-brick) !important;
+  border-color: rgba(194, 85, 45, 0.25) !important;
+}
+html[data-theme="light"] .badge-emerald {
+  background: rgba(21, 128, 61, 0.08) !important;
+  color: var(--cg-leaf) !important;
+}
+
+html[data-theme="light"] .how-it-works { background: transparent !important; }
+html[data-theme="light"] .step-card {
+  position: relative;
+  overflow: hidden;
+  padding-top: 34px !important;
+}
+html[data-theme="light"] .step-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--cg-sky), var(--cg-sky-2), var(--cg-brick));
+}
+html[data-theme="light"] .step-number { opacity: 0.18 !important; font-family: var(--font-display); }
+
+/* Privacy section: campus photo with the shield badge */
+.cg-trust-photo {
+  position: relative;
+  width: min(100%, 460px);
+  margin: 0 auto;
+  aspect-ratio: 4 / 3.4;
+  border-radius: var(--radius-2xl);
+  overflow: visible;
+}
+.cg-trust-photo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  border-radius: var(--radius-2xl);
+  box-shadow: var(--shadow-xl);
+  display: block;
+}
+.cg-trust-badge {
+  position: absolute;
+  left: -22px;
+  bottom: -22px;
+  width: 96px;
+  height: 96px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(135deg, #15803D, #22C55E);
+  color: #FFFFFF;
+  border: 5px solid #FFFFFF;
+  box-shadow: 0 16px 34px -12px rgba(21, 128, 61, 0.6);
+}
+
+/* Privacy section on a soft sand band */
+html[data-theme="light"] .trust-section {
+  background: linear-gradient(180deg, rgba(251, 246, 239, 0) 0%, var(--cg-sand) 18%, var(--cg-sand) 82%, rgba(251, 246, 239, 0) 100%) !important;
+}
+html[data-theme="light"] .trust-feature {
+  background: #FFFFFF !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: var(--radius-lg) !important;
+  box-shadow: var(--shadow-sm) !important;
+}
+
+/* CTA band with the real gate photo */
+.cg-cta {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  padding: clamp(64px, 9vw, 110px) 0;
+  margin-top: 24px;
+  text-align: center;
+  color: #FFFFFF;
+}
+.cg-cta-bg {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background:
+    linear-gradient(180deg, rgba(11, 27, 51, 0.72) 0%, rgba(11, 27, 51, 0.88) 100%),
+    url('/images/campus-gate-photo.webp') center 70% / cover no-repeat;
+}
+.cg-cta-inner { max-width: 760px; }
+.cg-cta-title { font-size: clamp(1.9rem, 3.6vw, 2.8rem); font-weight: 700; color: #FFFFFF; margin-bottom: 14px; }
+.cg-cta-subtitle { color: rgba(255, 255, 255, 0.85); font-size: 1.05rem; line-height: 1.65; margin: 0 auto 28px; max-width: 620px; }
+
+/* ── 7. Footer ─────────────────────────────────────────────────── */
+html[data-theme="light"] .footer {
+  background: var(--cg-navy) !important;
+  border-top: 3px solid var(--cg-brick) !important;
+  color: rgba(255, 255, 255, 0.78) !important;
+}
+html[data-theme="light"] .footer .footer-title,
+html[data-theme="light"] .footer .footer-heading { color: #FFFFFF !important; }
+html[data-theme="light"] .footer .footer-subtitle,
+html[data-theme="light"] .footer .footer-desc,
+html[data-theme="light"] .footer .footer-link,
+html[data-theme="light"] .footer .footer-contact-item,
+html[data-theme="light"] .footer .footer-bottom,
+html[data-theme="light"] .footer .footer-bottom p { color: rgba(255, 255, 255, 0.72) !important; }
+html[data-theme="light"] .footer .footer-link:hover { color: #FFFFFF !important; }
+html[data-theme="light"] .footer .footer-bottom { border-top-color: rgba(255, 255, 255, 0.12) !important; }
+html[data-theme="light"] .footer .footer-logo { background: #FFFFFF !important; }
+
+/* ── 8. Login, registration & password reset: campus photo backdrop ── */
+html[data-theme] .login-page,
+html[data-theme] .teacher-login-page,
+html[data-theme] .teacher-register-page,
+html[data-theme] .forgot-pwd-page {
+  background:
+    linear-gradient(125deg, rgba(7, 18, 36, 0.82) 0%, rgba(13, 45, 100, 0.62) 55%, rgba(194, 85, 45, 0.35) 100%),
+    url('/images/campus-gate-photo.webp') center 62% / cover no-repeat fixed !important;
+}
+/* keep cards clear of the fixed navbar */
+html[data-theme] .login-page { padding-top: 112px !important; padding-bottom: 56px !important; }
+html[data-theme] .login-page::before, html[data-theme] .login-page::after,
+html[data-theme] .teacher-login-page::before, html[data-theme] .teacher-login-page::after,
+html[data-theme] .teacher-register-page::before, html[data-theme] .teacher-register-page::after,
+html[data-theme] .forgot-pwd-page::before, html[data-theme] .forgot-pwd-page::after {
+  display: none !important;
+}
+html[data-theme="light"] .login-page .login-card,
+html[data-theme="light"] .teacher-login-page .login-card,
+html[data-theme="light"] .teacher-register-page .register-card,
+html[data-theme="light"] .forgot-pwd-page .forgot-pwd-card {
+  background: rgba(255, 255, 255, 0.97) !important;
+  border: 1px solid rgba(255, 255, 255, 0.6) !important;
+  border-radius: var(--radius-2xl) !important;
+  box-shadow: 0 30px 70px -20px rgba(0, 0, 0, 0.55) !important;
+}
+
+/* ── 9. Dashboards: welcome banners with a campus accent ───────── */
+html[data-theme="light"] .student-hero-card {
+  background:
+    linear-gradient(100deg, #FFFFFF 0%, #FFFFFF 48%, rgba(255, 255, 255, 0.55) 72%, rgba(255, 255, 255, 0.1) 100%),
+    url('/images/campus-gate-illustrated-1280.webp') right 40% / auto 170% no-repeat !important;
+  border: 1px solid var(--border-default) !important;
+  border-radius: var(--radius-2xl) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+html[data-theme="light"] .student-hero-card::after { display: none !important; }
+html[data-theme="light"] .student-avatar {
+  background: var(--grad-primary) !important;
+  color: #FFFFFF !important;
+  box-shadow: 0 8px 20px -8px rgba(29, 95, 209, 0.6) !important;
+}
+
+/* ── 10. Dark theme: keep the new pieces readable ─────────────── */
+html[data-theme="dark"] .navbar-scrolled,
+html[data-theme="dark"] .navbar-other {
+  background: rgba(8, 10, 24, 0.86) !important;
+  -webkit-backdrop-filter: blur(14px);
+  backdrop-filter: blur(14px);
+}
+
+/* ── 11. Responsive ────────────────────────────────────────────── */
+@media (max-width: 900px) {
+  .cg-hero { padding: 104px 0 96px; }
+  .cg-hero-overlay {
+    background: linear-gradient(180deg, rgba(7, 18, 36, 0.80) 0%, rgba(7, 18, 36, 0.88) 50%, rgba(7, 18, 36, 0.92) 100%);
+  }
+  .cg-hero-img { object-position: 55% 50%; }
+  html[data-theme="light"] .student-hero-card {
+    background: #FFFFFF !important;
+  }
+}
+@media (max-width: 600px) {
+  .cg-hero { padding: 92px 0 88px; }
+  .cg-hero-actions .btn-lg { width: 100%; justify-content: center; }
+  html[data-theme] .stats-section { padding-top: 48px !important; }
+}
+
+/* ── 12. Touch comfort on phones and tablets ───────────────────── */
+@media (max-width: 768px) {
+  /* readable subtitle under the site name */
+  html[data-theme] .navbar-brand-sub { font-size: 0.72rem !important; }
+  /* tap targets of at least ~36px */
+  html[data-theme] .footer-link { display: inline-block; padding: 8px 0; }
+  html[data-theme] .forgot-password-link { display: inline-block; padding: 8px 0; }
+  html[data-theme] .password-toggle,
+  html[data-theme] .input-icon-btn { min-width: 40px; min-height: 40px; display: inline-flex; align-items: center; justify-content: center; }
+}
+
+/* ── 13. Mobile menu: always readable, brand-coloured buttons ──── */
+@media (max-width: 1023px) {
+  html[data-theme="light"] .navbar-menu {
+    background: #FFFFFF !important;
+    border-bottom: 3px solid var(--cg-sky) !important;
+    box-shadow: 0 16px 32px -12px rgba(11, 27, 51, 0.25) !important;
+  }
+  html[data-theme="light"] .navbar .navbar-menu .navbar-link,
+  html[data-theme="light"] .navbar.navbar-home.navbar-transparent .navbar-menu .navbar-link {
+    color: var(--cg-navy) !important;
+  }
+  html[data-theme="light"] .navbar .navbar-menu .navbar-link:hover,
+  html[data-theme="light"] .navbar .navbar-menu .navbar-link.active,
+  html[data-theme="light"] .navbar.navbar-home.navbar-transparent .navbar-menu .navbar-link:hover,
+  html[data-theme="light"] .navbar.navbar-home.navbar-transparent .navbar-menu .navbar-link.active {
+    background: var(--primary-light) !important;
+    color: var(--cg-sky) !important;
+  }
+  html[data-theme="light"] .navbar .navbar-menu #nav-student-login {
+    background: var(--grad-primary) !important; color: #FFFFFF !important; border: none !important;
+  }
+  html[data-theme="light"] .navbar .navbar-menu #nav-teacher-login {
+    background: #FFFFFF !important; color: var(--cg-brick) !important; border: 1.5px solid rgba(194, 85, 45, 0.5) !important;
+  }
+  html[data-theme="light"] .navbar .navbar-menu #nav-login {
+    background: #FFFFFF !important; color: var(--cg-navy) !important; border: 1.5px solid var(--border-hover) !important;
+  }
+  /* while the menu is open on the home page, the bar turns solid so it matches the panel */
+  html[data-theme="light"] .navbar-home.navbar-transparent:has(.navbar-menu-open) {
+    background: #FFFFFF !important;
+    box-shadow: none !important;
+  }
+  html[data-theme="light"] .navbar-home.navbar-transparent:has(.navbar-menu-open) .navbar-brand-name,
+  html[data-theme="light"] .navbar-home.navbar-transparent:has(.navbar-menu-open) .navbar-toggle { color: var(--cg-navy) !important; }
+  html[data-theme="light"] .navbar-home.navbar-transparent:has(.navbar-menu-open) .navbar-brand-sub { color: var(--text-muted) !important; }
+  html[data-theme="light"] .navbar-home.navbar-transparent:has(.navbar-menu-open) .theme-toggle-btn {
+    background: #FFFFFF !important; border-color: var(--border-default) !important; color: var(--text-secondary) !important;
+  }
+}
+
+/* ── 14. Phones: photo on top, text on a navy base ─────────────── */
+@media (max-width: 600px) {
+  .cg-hero {
+    align-items: flex-end;
+    background: #0B1B33;
+    padding: 0 0 88px;
+  }
+  .cg-hero-img {
+    height: 62%;
+    bottom: auto;
+    object-position: 50% 50%;
+  }
+  .cg-hero-overlay {
+    background: linear-gradient(180deg,
+      rgba(7, 18, 36, 0.55) 0%,
+      rgba(7, 18, 36, 0.10) 16%,
+      rgba(7, 18, 36, 0.18) 30%,
+      rgba(11, 27, 51, 0.88) 50%,
+      #0B1B33 62%);
+  }
+  .cg-hero-title { font-size: 2.45rem; }
+  .cg-dept-title { font-size: 1.1rem; margin-top: 10px; }
+  .cg-hero-subtitle { font-size: 1rem; margin-bottom: 24px; }
+  html[data-theme] .student-hero-title { font-size: 1.6rem !important; line-height: 1.2 !important; }
+}
+
+/* Small phones (e.g. 360px Android): slightly tighter text, darker base starts earlier */
+@media (max-width: 380px) {
+  .cg-hero { padding-bottom: 80px; }
+  .cg-hero-img { height: 52%; }
+  .cg-hero-overlay {
+    background: linear-gradient(180deg,
+      rgba(7, 18, 36, 0.55) 0%,
+      rgba(7, 18, 36, 0.10) 14%,
+      rgba(7, 18, 36, 0.30) 26%,
+      rgba(11, 27, 51, 0.92) 42%,
+      #0B1B33 52%);
+  }
+  .cg-eyebrow { margin-bottom: 14px; }
+  .cg-hero-title { font-size: 2.1rem; margin-bottom: 14px; }
+  .cg-dept-title { font-size: 1rem; }
+  .cg-hero-subtitle { font-size: 0.95rem; line-height: 1.55; margin-bottom: 20px; }
+  .cg-hero-actions { gap: 10px; }
+  .cg-hero-actions .btn-lg { padding: 0.8rem 1.4rem; }
+}
+
+/* ── 15. Navbar text sizes (Source Sans 3 runs small; keep labels comfortable) ── */
+html[data-theme] .navbar-brand-name { font-size: 1.3rem !important; }
+html[data-theme] .navbar-brand-sub { font-size: 0.8rem !important; line-height: 1.3 !important; }
+@media (min-width: 1024px) {
+  html[data-theme] .navbar-link { font-size: 0.98rem !important; font-weight: 600 !important; padding: 0.5rem 0.9rem !important; }
+  html[data-theme] .navbar #nav-student-login,
+  html[data-theme] .navbar #nav-teacher-login,
+  html[data-theme] .navbar #nav-login,
+  html[data-theme] .navbar #nav-logout {
+    font-size: 0.9rem !important;
+    font-weight: 600 !important;
+    padding: 0.5rem 1rem !important;
+  }
+  html[data-theme] .theme-toggle-btn { font-size: 0.875rem !important; padding: 0.4rem 0.85rem !important; }
+}
+/* phones: the drawer links and buttons */
+@media (max-width: 1023px) {
+  html[data-theme] .navbar-menu .navbar-link { font-size: 1.05rem !important; }
+  html[data-theme] .navbar-menu .btn { font-size: 1rem !important; padding: 0.75rem 1rem !important; }
+  html[data-theme] .navbar-brand-name { font-size: 1.15rem !important; }
+}
+
+/* ── 16. Navbar details ─────────────────────────────────────────── */
+/* the drawer opens directly below the (80px) bar instead of covering its subtitle */
+@media (max-width: 1023px) {
+  html[data-theme] .navbar-menu { top: 80px !important; max-height: calc(100vh - 80px) !important; }
+}
+/* hover states in the new colours (the old ones were more specific) */
+@media (min-width: 1024px) {
+  html[data-theme="light"] .navbar #nav-student-login:hover {
+    background: var(--grad-primary-hover) !important;
+    color: #FFFFFF !important;
+    box-shadow: 0 10px 22px -8px rgba(29, 95, 209, 0.6) !important;
+  }
+  html[data-theme="light"] .navbar #nav-teacher-login:hover {
+    background: var(--accent-light) !important;
+    color: var(--cg-brick) !important;
+  }
+  html[data-theme="light"] .navbar #nav-login:hover,
+  html[data-theme="light"] .navbar #nav-logout:hover {
+    background: var(--bg-secondary) !important;
+    color: var(--cg-navy) !important;
+  }
+}
+
+/* ── 17. Remaining touch targets on phones ─────────────────────── */
+@media (max-width: 768px) {
+  html[data-theme] .student-search-box input { min-height: 40px; }
+  html[data-theme] .tcf-back { display: inline-flex; align-items: center; min-height: 40px; }
+}
