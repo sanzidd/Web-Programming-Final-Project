@@ -40,6 +40,9 @@ The **RUET Teacher Feedback System** is a full-stack web application developed a
 - 🔐 **Role-Based Access** — Separate views and permissions for students, teachers, and admins
 - 📁 **Feedback Archive** — Historical records browsable by department or course
 - 📱 **Responsive Design** — Fully functional across desktop and mobile devices
+- 🧠 **Feedback Intelligence (NLP)** — Sentiment and theme analysis of English, Banglish and Bangla comments, top issues per course, an automatic summary for teachers, removal of personal details and masking of abusive language ([details](nlp-service/README.md))
+- 📈 **Early Warnings** — Each course is compared with its previous term; teachers and the admin are alerted to rating drops, rising negative comments, new or widespread issues and low response rates before the deadline. Alerts appear only when a change is statistically significant (Welch's t-test, Fisher's exact test)
+- 📣 **You Said, We Did** — Teachers post what they changed because of the feedback; students see the updates for their courses, and the system checks whether complaints about that topic fell afterwards
 ---
  
 ## 🗂️ Project Structure
@@ -60,6 +63,11 @@ Web-Programming-Final-Project/
 │   ├── models/           # Database models / schemas
 │   └── package.json
 │
+├── nlp-service/          # Feedback Intelligence — Python (FastAPI, scikit-learn) NLP service
+│   ├── app/              # Normalisation, sentiment, themes, summary, moderation, API
+│   ├── data/             # Labelled English / Banglish comments for the accuracy check
+│   └── tests/            # pytest suite
+│
 ├── Feedback/             # Sample feedback data / seed files
 ├── test_db.js            # Database connection test script
 ├── RUET_LOGO.png         # University logo asset
@@ -75,6 +83,7 @@ Web-Programming-Final-Project/
 | **Frontend** | React.js, CSS3, HTML5 |
 | **Backend** | Node.js, Express.js |
 | **Database** | MongoDB (via Mongoose) |
+| **NLP Service** | Python, FastAPI, scikit-learn (TF-IDF), VADER sentiment + Banglish lexicon |
 | **Utility Scripts** | Python |
 | **Deployment** | Vercel (frontend), Render / Railway (backend) |
  
@@ -106,6 +115,9 @@ cd Web-Programming-Final-Project
 PORT=5000
 MONGODB_URI=your_mongodb_connection_string
 JWT_SECRET=your_jwt_secret_key
+# Optional: Feedback Intelligence (see nlp-service/README.md)
+NLP_SERVICE_URL=http://127.0.0.1:8000
+NLP_API_KEY=a_shared_secret
 ```
  
 **Client** — create `client/.env`:
@@ -138,7 +150,20 @@ The app will be available at `http://localhost:3000`.
  
 ---
  
-### 4. Test Database Connection
+### 4. (Optional) Run the Feedback Intelligence Service
+
+```bash
+cd nlp-service
+python3 -m venv .venv
+.venv/bin/pip install -r requirements.txt
+NLP_API_KEY=a_shared_secret .venv/bin/uvicorn app.main:app --port 8000
+```
+
+Without it the website works normally; comments are simply not analysed until the service is available.
+
+---
+
+### 5. Test Database Connection
  
 ```bash
 node test_db.js

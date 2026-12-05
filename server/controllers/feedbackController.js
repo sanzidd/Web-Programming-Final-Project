@@ -9,6 +9,9 @@ const ReviewSession = require('../models/ReviewSession');
 const { aggregateScores } = require('../utils/feedbackScores');
 const { resolveCOQuestionText } = require('../services/reportSectionBuilder');
 const { resolveStudentScope, seriesFromRoll, seriesMatches } = require('../utils/rollUtils');
+const { redactPII } = require('../utils/privacy');
+const { assessQuality } = require('../utils/responseQuality');
+const { queueAnalysis } = require('../services/feedbackIntelligence');
 
 // Get current review session status (public/student accessible)
 exports.getSessionStatus = async (req, res) => {
@@ -194,6 +197,13 @@ exports.submitFeedback = async (req, res) => {
 
     const cfg = await FeedbackConfig.getConfig();
     const clean = (v) => (typeof v === 'string' ? v.trim() : '');
+    // Comments are stored without personal details (e-mail, phone, roll number, name).
+    let piiRedacted = 0;
+    const cleanComment = (v) => {
+      const { text, count } = redactPII(clean(v));
+      piiRedacted += count;
+      return text;
+    };
 
     // 1. Validate Course Content section
     const ccCheck = normalizeSectionResponses(
@@ -233,7 +243,7 @@ exports.submitFeedback = async (req, res) => {
           q1_contentAligned: coCheck.responses[0]?.score,
           q2_methodsEffective: coCheck.responses[1]?.score,
           q3_assessmentAppropriate: coCheck.responses[2]?.score,
-          comment: clean(submitted.comment)
+          comment: cleanComment(submitted.comment)
         });
       }
     }
@@ -274,7 +284,7 @@ exports.submitFeedback = async (req, res) => {
         title: cfgSec.title,
         scaleType: cfgSec.scaleType === 'rating' ? 'rating' : 'likert',
         responses: customCheck.responses,
-        comment: clean(submittedSec.comment)
+        comment: cleanComment(submittedSec.comment)
       });
     }
 
@@ -290,10 +300,23 @@ exports.submitFeedback = async (req, res) => {
       throw err;
     }
 
+    const contentComment = cleanComment(courseContentOrg?.comment);
+    const facilitiesComment = cleanComment(academicFacilities?.comment);
+    const teacherComment = cleanComment(courseTeacherEval?.comment);
+
     // Teacher, department and course always come from the verified assignment, never from the client.
     let feedback;
     try {
+      const quality = assessQuality({
+        courseContentOrg: { responses: ccCheck.responses },
+        coFeedback: normalizedCOs,
+        academicFacilities: { responses: facCheck.responses },
+        courseTeacherEval: { responses: ctCheck.responses },
+        customSections: normalizedCustomSections,
+      });
+      quality.piiRedacted = piiRedacted;
       feedback = await Feedback.create({
+        quality,
         teacher: targetAssignment.teacher,
         department: targetAssignment.department,
         assignment: targetAssignment._id,
@@ -301,21 +324,22 @@ exports.submitFeedback = async (req, res) => {
         courseContentOrg: {
           responses: ccCheck.responses,
           ...(ccCheck.responses[0] ? { q1_upToDate: ccCheck.responses[0].score } : {}),
-          comment: clean(courseContentOrg?.comment),
+          comment: contentComment,
         },
         coFeedback: normalizedCOs,
         academicFacilities: {
           responses: facCheck.responses,
           ...(facCheck.responses[0] ? { q1_infrastructure: facCheck.responses[0].score } : {}),
-          comment: clean(academicFacilities?.comment),
+          comment: facilitiesComment,
         },
         courseTeacherEval: {
           responses: ctCheck.responses,
           ...(ctCheck.responses[0] ? { rating: ctCheck.responses[0].score } : {}),
-          comment: clean(courseTeacherEval?.comment),
+          comment: teacherComment,
         },
         customSections: normalizedCustomSections,
         sentiment: null,
+        nlp: { status: 'pending', attempts: 0 },
       });
     } catch (err) {
       // Do not leave the student locked out if the feedback itself could not be saved.
@@ -334,6 +358,9 @@ exports.submitFeedback = async (req, res) => {
       avgCourseTeacher: agg.avgCourseTeacher,
       totalFeedbacks: allFeedbacks.length,
     });
+
+    // Sentiment, themes and abuse check run in the background; the student does not wait.
+    queueAnalysis(feedback._id);
 
     res.status(201).json({ message: 'Feedback submitted successfully!', feedbackId: feedback._id });
   } catch (error) {

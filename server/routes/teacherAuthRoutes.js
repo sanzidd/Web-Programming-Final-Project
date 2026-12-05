@@ -13,6 +13,11 @@ const { sendVerificationEmail } = require('../utils/sendEmail');
 const { generateFeedbackExcel } = require('../services/excelReportGenerator');
 const { generateFeedbackWord } = require('../services/wordReportGenerator');
 const { aggregateScores, feedbackAverage } = require('../utils/feedbackScores');
+const { buildInsights } = require('../services/feedbackIntelligence');
+const { teacherAlerts, teacherCourseTrends } = require('../controllers/trendsController');
+const {
+  listCourseActions, createCourseAction, updateCourseAction, deleteCourseAction,
+} = require('../controllers/actionsController');
 
 function enrichAssignment(doc) {
   if (!doc) return doc;
@@ -546,6 +551,31 @@ router.get('/course-feedback/:courseName', teacherAuth, async (req, res) => {
     res.status(500).json({ message: 'Failed to load course feedback' });
   }
 });
+
+// ══════════════════════════════════════════
+//  GET /course-feedback/:courseName/insights — NLP summary of the comments
+// ══════════════════════════════════════════
+router.get('/course-feedback/:courseName/insights', teacherAuth, async (req, res) => {
+  try {
+    if (!req.teacherId) {
+      return res.status(400).json({ message: 'No teacher profile linked' });
+    }
+    const courseName = req.params.courseName;
+    const feedbacks = await Feedback.find({ teacher: req.teacherId, courseName }).lean();
+    res.json(await buildInsights(feedbacks, `teacher:${req.teacherId}:${courseName}`));
+  } catch (error) {
+    console.error('Course insights error:', error);
+    res.status(500).json({ message: 'Failed to load feedback insights' });
+  }
+});
+
+// Early warnings, term-by-term trends and "You said, we did" updates
+router.get('/alerts', teacherAuth, teacherAlerts);
+router.get('/course-feedback/:courseName/trends', teacherAuth, teacherCourseTrends);
+router.get('/course-feedback/:courseName/actions', teacherAuth, listCourseActions);
+router.post('/course-feedback/:courseName/actions', teacherAuth, createCourseAction);
+router.put('/actions/:id', teacherAuth, updateCourseAction);
+router.delete('/actions/:id', teacherAuth, deleteCourseAction);
 
 async function buildTeacherCourseReportData(teacherId, courseName) {
   const feedbacks = await Feedback.find({ teacher: teacherId, courseName })

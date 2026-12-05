@@ -52,6 +52,18 @@ connectDB().then(() => {
   FeedbackConfig.getConfig()
     .then(() => console.log('[FeedbackConfig] Default feedback questions ready'))
     .catch(err => console.error('[FeedbackConfig] Init error:', err.message));
+
+  // Feedback Intelligence: analyse submissions that were saved while the NLP service was unavailable.
+  const nlpClient = require('./services/nlpClient');
+  if (nlpClient.isConfigured()) {
+    setTimeout(() => {
+      require('./services/feedbackIntelligence').analyzePending({ limit: 500 })
+        .then(n => { if (n) console.log(`[NLP] ${n} feedback submission(s) queued for analysis`); })
+        .catch(err => console.error('[NLP] Pending analysis error:', err.message));
+    }, 15000);
+  } else {
+    console.log('[NLP] NLP_SERVICE_URL not set: Feedback Intelligence is off');
+  }
 });
 
 // Routes

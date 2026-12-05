@@ -35,6 +35,22 @@ const coFeedbackSchema = new mongoose.Schema({
   q3_assessment: { type: Number, min: 1, max: 5 },
 }, { _id: false });
 
+// Result of the Feedback Intelligence (NLP) analysis for one comment field
+const nlpCommentSchema = new mongoose.Schema({
+  field: { type: String, required: true },   // e.g. 'courseTeacherEval.comment', 'coFeedback.1.comment'
+  sentiment: { type: String, enum: ['positive', 'neutral', 'negative'] },
+  score: Number,                             // -1 (very negative) ... +1 (very positive)
+  language: String,                          // en | banglish | mixed | bn
+  suggestion: Boolean,
+  trivial: Boolean,                          // "no comments", "N/A", ...
+  themes: {
+    type: [{ _id: false, theme: String, label: String, sentiment: String, score: Number }],
+    default: [],
+  },
+  flagged: Boolean,                          // abusive language was found and masked
+  categories: { type: [String], default: [] },
+}, { _id: false });
+
 const feedbackSchema = new mongoose.Schema({
   teacher: { type: mongoose.Schema.Types.ObjectId, ref: 'Teacher', required: true },
   department: { type: mongoose.Schema.Types.ObjectId, ref: 'Department', required: true },
@@ -91,6 +107,33 @@ const feedbackSchema = new mongoose.Schema({
   commentsAndSuggestions: { type: String, default: '', trim: true },
 
   sentiment: { type: String, enum: ['positive', 'neutral', 'negative', null, ''], default: null },
+
+  // Feedback Intelligence (filled in the background by services/feedbackIntelligence.js)
+  nlp: {
+    status: { type: String, enum: ['pending', 'done', 'failed', 'no_text', null], default: 'pending' },
+    attempts: { type: Number, default: 0 },
+    analyzedAt: Date,
+    version: String,
+    score: Number,
+    languages: { type: [String], default: undefined },
+    themes: { type: [String], default: undefined },
+    flagged: Boolean,
+    flaggedCount: Number,
+    suggestion: Boolean,
+    mismatch: Boolean,                       // ratings and comment strongly disagree
+    lastError: String,
+    comments: { type: [nlpCommentSchema], default: undefined },
+    // Original wording of masked comments; never returned unless explicitly selected.
+    originals: { type: [{ _id: false, field: String, text: String }], select: false, default: undefined },
+  },
+
+  // Response quality, computed at submission time
+  quality: {
+    ratingCount: Number,
+    distinctRatings: Number,
+    straightLined: Boolean,                  // the same rating was given to every question
+    piiRedacted: Number,                     // personal details removed from the comments
+  },
 }, { timestamps: true });
 
 // Index for efficient analytics queries
@@ -98,6 +141,7 @@ feedbackSchema.index({ teacher: 1, createdAt: -1 });
 feedbackSchema.index({ department: 1, createdAt: -1 });
 feedbackSchema.index({ createdAt: -1 });
 feedbackSchema.index({ assignment: 1 });
+feedbackSchema.index({ 'nlp.status': 1 });
 
 /**
  * Query filter for the feedback of one course assignment (one course for one series).

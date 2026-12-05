@@ -29,6 +29,9 @@ const {
   rejectPendingTeacher,
   resetTestData
 } = require('../controllers/adminController');
+const { getInsights, getNlpStatus, reanalyze } = require('../controllers/insightsController');
+const { adminAlerts } = require('../controllers/trendsController');
+const { adminListActions, adminDeleteAction } = require('../controllers/actionsController');
 const { auth } = require('../middleware/auth');
 
 router.post('/login', login);
@@ -65,6 +68,16 @@ router.post('/assignments/send-bulk-reports', auth, sendBulkReportsEmail);
 // Review session routes
 router.get('/session', auth, getReviewSession);
 router.post('/session/toggle', auth, toggleReviewSession);
+
+// Feedback Intelligence (NLP)
+router.get('/insights', auth, getInsights);
+router.get('/nlp/status', auth, getNlpStatus);
+router.post('/nlp/reanalyze', auth, reanalyze);
+
+// Early warnings and "You said, we did" updates
+router.get('/alerts', auth, adminAlerts);
+router.get('/actions', auth, adminListActions);
+router.delete('/actions/:id', auth, adminDeleteAction);
 
 // Teacher registration approval routes
 router.get('/pending-teachers', auth, getPendingTeachers);

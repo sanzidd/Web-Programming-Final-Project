@@ -29,6 +29,11 @@ jobs:
       run: |
         cd server
         npm install
+    - name: Feedback Intelligence and early-warning checks (no database needed)
+      run: |
+        cd server
+        node test_feature_8_nlp.js
+        node test_feature_9_trends.js
     - name: Install and Build Client
       run: |
         cd client
