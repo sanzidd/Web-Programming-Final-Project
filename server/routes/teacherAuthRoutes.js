@@ -13,6 +13,7 @@ const { sendVerificationEmail } = require('../utils/sendEmail');
 const { generateFeedbackExcel } = require('../services/excelReportGenerator');
 const { generateFeedbackWord } = require('../services/wordReportGenerator');
 const { aggregateScores, feedbackAverage } = require('../utils/feedbackScores');
+const { buildInsights } = require('../services/feedbackIntelligence');
 
 function enrichAssignment(doc) {
   if (!doc) return doc;
@@ -544,6 +545,23 @@ router.get('/course-feedback/:courseName', teacherAuth, async (req, res) => {
   } catch (error) {
     console.error('Course feedback error:', error);
     res.status(500).json({ message: 'Failed to load course feedback' });
+  }
+});
+
+// ══════════════════════════════════════════
+//  GET /course-feedback/:courseName/insights — NLP summary of the comments
+// ══════════════════════════════════════════
+router.get('/course-feedback/:courseName/insights', teacherAuth, async (req, res) => {
+  try {
+    if (!req.teacherId) {
+      return res.status(400).json({ message: 'No teacher profile linked' });
+    }
+    const courseName = req.params.courseName;
+    const feedbacks = await Feedback.find({ teacher: req.teacherId, courseName }).lean();
+    res.json(await buildInsights(feedbacks, `teacher:${req.teacherId}:${courseName}`));
+  } catch (error) {
+    console.error('Course insights error:', error);
+    res.status(500).json({ message: 'Failed to load feedback insights' });
   }
 });
 

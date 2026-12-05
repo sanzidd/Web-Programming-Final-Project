@@ -9,6 +9,7 @@ import {
   Loader2, FileSpreadsheet, FileText,
   BookOpen, User, Target, FlaskConical, Presentation, Layers
 } from 'lucide-react';
+import FeedbackInsights, { CommentTags } from '../components/FeedbackInsights';
 import './TeacherCourseFeedback.css';
 
 function scoreToLabel(score) {
@@ -226,6 +227,11 @@ export default function TeacherCourseFeedback() {
           ))}
         </div>
 
+        {/* Feedback Intelligence: automatic analysis of the written comments */}
+        {feedbacks.length > 0 && (
+          <FeedbackInsights endpoint={`/teacher-auth/course-feedback/${encodeURIComponent(courseName)}/insights`} />
+        )}
+
         {/* Individual Feedbacks */}
         <div className="tcf-section">
           <h2 className="tcf-section-title font-display">
@@ -251,7 +257,15 @@ export default function TeacherCourseFeedback() {
                         <User size={16} />
                         <span>Student #{idx + 1}</span>
                       </div>
-                      <RatingBadge value={overall} />
+                      <div className="tcf-fb-badges">
+                        {fb.quality?.straightLined && (
+                          <span className="tcf-fb-flag" title="This student gave the same rating to every question">
+                            Same rating for all questions
+                          </span>
+                        )}
+                        {fb.sentiment && <span className={`fi-tag ${fb.sentiment}`}>{fb.sentiment}</span>}
+                        <RatingBadge value={overall} />
+                      </div>
                     </div>
 
                     <div className="tcf-fb-sections">
@@ -265,7 +279,10 @@ export default function TeacherCourseFeedback() {
                             ))}
                           </div>
                           {fb.courseContentOrg?.comment && (
-                            <p className="tcf-fb-comment">&quot;{fb.courseContentOrg.comment}&quot;</p>
+                            <>
+                              <p className="tcf-fb-comment">&quot;{fb.courseContentOrg.comment}&quot;</p>
+                              <CommentTags feedback={fb} field="courseContentOrg.comment" />
+                            </>
                           )}
                         </div>
                       ) : (fb.courseContentOrg?.q1_upToDate || fb.courseContentOrg?.q1_objectives) ? (
@@ -283,7 +300,10 @@ export default function TeacherCourseFeedback() {
                             )}
                           </div>
                           {fb.courseContentOrg?.comment && (
-                            <p className="tcf-fb-comment">&quot;{fb.courseContentOrg.comment}&quot;</p>
+                            <>
+                              <p className="tcf-fb-comment">&quot;{fb.courseContentOrg.comment}&quot;</p>
+                              <CommentTags feedback={fb} field="courseContentOrg.comment" />
+                            </>
                           )}
                         </div>
                       ) : null}
@@ -315,7 +335,10 @@ export default function TeacherCourseFeedback() {
                             )}
                           </div>
                           {co.comment && (
-                            <p className="tcf-fb-comment">&quot;{co.comment}&quot;</p>
+                            <>
+                              <p className="tcf-fb-comment">&quot;{co.comment}&quot;</p>
+                              <CommentTags feedback={fb} field={`coFeedback.${i}.comment`} />
+                            </>
                           )}
                         </div>
                       ))}
@@ -331,7 +354,10 @@ export default function TeacherCourseFeedback() {
                             <span>Assessment: {scoreToLabel(fb.teachingLearning?.q4_assessment)}</span>
                           </div>
                           {fb.teachingLearning?.comment && (
-                            <p className="tcf-fb-comment">&quot;{fb.teachingLearning.comment}&quot;</p>
+                            <>
+                              <p className="tcf-fb-comment">&quot;{fb.teachingLearning.comment}&quot;</p>
+                              <CommentTags feedback={fb} field="teachingLearning.comment" />
+                            </>
                           )}
                         </div>
                       )}
@@ -346,7 +372,10 @@ export default function TeacherCourseFeedback() {
                             ))}
                           </div>
                           {fb.academicFacilities?.comment && (
-                            <p className="tcf-fb-comment">&quot;{fb.academicFacilities.comment}&quot;</p>
+                            <>
+                              <p className="tcf-fb-comment">&quot;{fb.academicFacilities.comment}&quot;</p>
+                              <CommentTags feedback={fb} field="academicFacilities.comment" />
+                            </>
                           )}
                         </div>
                       ) : (fb.academicFacilities?.q1_infrastructure || fb.academicFacilities?.q1_environment) ? (
@@ -364,7 +393,10 @@ export default function TeacherCourseFeedback() {
                             )}
                           </div>
                           {fb.academicFacilities?.comment && (
-                            <p className="tcf-fb-comment">&quot;{fb.academicFacilities.comment}&quot;</p>
+                            <>
+                              <p className="tcf-fb-comment">&quot;{fb.academicFacilities.comment}&quot;</p>
+                              <CommentTags feedback={fb} field="academicFacilities.comment" />
+                            </>
                           )}
                         </div>
                       ) : null}
@@ -379,7 +411,10 @@ export default function TeacherCourseFeedback() {
                             ))}
                           </div>
                           {fb.courseTeacherEval?.comment && (
-                            <p className="tcf-fb-comment">&quot;{fb.courseTeacherEval.comment}&quot;</p>
+                            <>
+                              <p className="tcf-fb-comment">&quot;{fb.courseTeacherEval.comment}&quot;</p>
+                              <CommentTags feedback={fb} field="courseTeacherEval.comment" />
+                            </>
                           )}
                         </div>
                       ) : fb.courseTeacherEval?.rating ? (
@@ -389,7 +424,10 @@ export default function TeacherCourseFeedback() {
                             <span>Rating: {teacherRatingToLabel(fb.courseTeacherEval.rating)}</span>
                           </div>
                           {fb.courseTeacherEval?.comment && (
-                            <p className="tcf-fb-comment">&quot;{fb.courseTeacherEval.comment}&quot;</p>
+                            <>
+                              <p className="tcf-fb-comment">&quot;{fb.courseTeacherEval.comment}&quot;</p>
+                              <CommentTags feedback={fb} field="courseTeacherEval.comment" />
+                            </>
                           )}
                         </div>
                       ) : null}
@@ -406,7 +444,10 @@ export default function TeacherCourseFeedback() {
                             ))}
                           </div>
                           {cs.comment && (
-                            <p className="tcf-fb-comment">&quot;{cs.comment}&quot;</p>
+                            <>
+                              <p className="tcf-fb-comment">&quot;{cs.comment}&quot;</p>
+                              <CommentTags feedback={fb} field={`customSections.${csIdx}.comment`} />
+                            </>
                           )}
                         </div>
                       ))}
@@ -415,7 +456,10 @@ export default function TeacherCourseFeedback() {
                       {(fb.overallComment || fb.commentsAndSuggestions) && (
                         <div className="tcf-fb-section">
                           <h4><MessageSquare size={14} style={{ marginRight: '6px' }} />Additional Comments</h4>
-                          <p className="tcf-fb-comment">&quot;{fb.overallComment || fb.commentsAndSuggestions}&quot;</p>
+                          <>
+                            <p className="tcf-fb-comment">&quot;{fb.overallComment || fb.commentsAndSuggestions}&quot;</p>
+                            <CommentTags feedback={fb} field={fb.overallComment ? 'overallComment' : 'commentsAndSuggestions'} />
+                          </>
                         </div>
                       )}
                     </div>

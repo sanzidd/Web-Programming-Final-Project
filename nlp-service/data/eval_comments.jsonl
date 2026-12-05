@@ -1,0 +1,112 @@
+{"text": "Excellent teaching. Every topic was explained clearly with examples.", "label": "positive", "lang": "en"}
+{"text": "Sir is very helpful and friendly with students.", "label": "positive", "lang": "en"}
+{"text": "The lectures were well organized and easy to follow.", "label": "positive", "lang": "en"}
+{"text": "Best course of this semester, I learned a lot.", "label": "positive", "lang": "en"}
+{"text": "Madam explains complex concepts in a simple way.", "label": "positive", "lang": "en"}
+{"text": "Very interactive classes, sir always encourages questions.", "label": "positive", "lang": "en"}
+{"text": "The course content is up to date and relevant to industry.", "label": "positive", "lang": "en"}
+{"text": "Lab sessions were really useful for understanding the theory.", "label": "positive", "lang": "en"}
+{"text": "Sir is always punctual and never misses a class.", "label": "positive", "lang": "en"}
+{"text": "Great teacher, very knowledgeable and patient.", "label": "positive", "lang": "en"}
+{"text": "I enjoyed the classes a lot. Thank you sir.", "label": "positive", "lang": "en"}
+{"text": "The slides and notes were very helpful for exam preparation.", "label": "positive", "lang": "en"}
+{"text": "Questions in the class tests were fair and from the syllabus.", "label": "positive", "lang": "en"}
+{"text": "Sir's teaching method is effective and engaging.", "label": "positive", "lang": "en"}
+{"text": "No problem with the course, everything was fine.", "label": "positive", "lang": "en"}
+{"text": "Not bad, the classes were quite good overall.", "label": "positive", "lang": "en"}
+{"text": "Sir is a nice person and supports students in every way.", "label": "positive", "lang": "en"}
+{"text": "The practical examples made the subject interesting.", "label": "positive", "lang": "en"}
+{"text": "Teaching was clear and the pace was perfect.", "label": "positive", "lang": "en"}
+{"text": "Very good course. Satisfied with the teacher.", "label": "positive", "lang": "en"}
+{"text": "Classes are boring and monotonous.", "label": "negative", "lang": "en"}
+{"text": "Sir teaches too fast, we cannot follow.", "label": "negative", "lang": "en"}
+{"text": "I could not understand most of the lectures.", "label": "negative", "lang": "en"}
+{"text": "The lab equipment is old and many kits are broken.", "label": "negative", "lang": "en"}
+{"text": "Projector doesn't work in our classroom.", "label": "negative", "lang": "en"}
+{"text": "Sir comes late to class almost every day.", "label": "negative", "lang": "en"}
+{"text": "Exam questions were out of syllabus.", "label": "negative", "lang": "en"}
+{"text": "Too many assignments, the workload is very high.", "label": "negative", "lang": "en"}
+{"text": "The syllabus is too lengthy for one semester.", "label": "negative", "lang": "en"}
+{"text": "Lectures were unclear and confusing.", "label": "negative", "lang": "en"}
+{"text": "Sir was rude when we asked questions.", "label": "negative", "lang": "en"}
+{"text": "Classroom is crowded and the fans don't work.", "label": "negative", "lang": "en"}
+{"text": "Marking of the scripts was unfair.", "label": "negative", "lang": "en"}
+{"text": "The course materials are outdated.", "label": "negative", "lang": "en"}
+{"text": "Many classes were cancelled without notice.", "label": "negative", "lang": "en"}
+{"text": "The teacher just reads the slides, nothing more.", "label": "negative", "lang": "en"}
+{"text": "Lab facilities need improvement.", "label": "negative", "lang": "en"}
+{"text": "The sound system is poor, we cannot hear from the back.", "label": "negative", "lang": "en"}
+{"text": "Not satisfied with the teaching quality.", "label": "negative", "lang": "en"}
+{"text": "Sir is good but teaches too fast.", "label": "negative", "lang": "en"}
+{"text": "Please upload the lecture slides after each class.", "label": "neutral", "lang": "en"}
+{"text": "More practical classes should be arranged.", "label": "neutral", "lang": "en"}
+{"text": "We had 3 class tests and one assignment.", "label": "neutral", "lang": "en"}
+{"text": "The course covered signals and systems.", "label": "neutral", "lang": "en"}
+{"text": "No comments.", "label": "neutral", "lang": "en"}
+{"text": "Lab report submission should be online.", "label": "neutral", "lang": "en"}
+{"text": "It is a theory course with a sessional part.", "label": "neutral", "lang": "en"}
+{"text": "Please give some extra classes before the final exam.", "label": "neutral", "lang": "en"}
+{"text": "Nothing to say.", "label": "neutral", "lang": "en"}
+{"text": "Class time could be in the morning.", "label": "neutral", "lang": "en"}
+{"text": "Sir onek valo poran.", "label": "positive", "lang": "banglish"}
+{"text": "Sir er class gula onek moja lage.", "label": "positive", "lang": "banglish"}
+{"text": "Madam khub sundor kore bujhan.", "label": "positive", "lang": "banglish"}
+{"text": "Sir er bebohar onek valo, sobai ke help koren.", "label": "positive", "lang": "banglish"}
+{"text": "Course ta darun chilo.", "label": "positive", "lang": "banglish"}
+{"text": "Sir thik somoy e class e ashen.", "label": "positive", "lang": "banglish"}
+{"text": "Kono problem nai, sob valo.", "label": "positive", "lang": "banglish"}
+{"text": "Sir er porano onek clear, sob bujhi.", "label": "positive", "lang": "banglish"}
+{"text": "Lab class gula onek upokari chilo.", "label": "positive", "lang": "banglish"}
+{"text": "Osadharon teacher, onek kichu shikhsi.", "label": "positive", "lang": "banglish"}
+{"text": "Sir khub valo manush, onek jotno kore poran.", "label": "positive", "lang": "banglish"}
+{"text": "Slide gula onek sundor kore banano.", "label": "positive", "lang": "banglish"}
+{"text": "Sir er class e kono din boring lage na.", "label": "positive", "lang": "banglish"}
+{"text": "Dhonnobad sir, onek kichu shikhlam.", "label": "positive", "lang": "banglish"}
+{"text": "Exam er question gula valo chilo.", "label": "positive", "lang": "banglish"}
+{"text": "Sir er class kichu bujhi na.", "label": "negative", "lang": "banglish"}
+{"text": "Onek fast poray, bujhte pari na.", "label": "negative", "lang": "banglish"}
+{"text": "Class gula onek boring.", "label": "negative", "lang": "banglish"}
+{"text": "Lab e kono equipment nai.", "label": "negative", "lang": "banglish"}
+{"text": "Projector kaj kore na.", "label": "negative", "lang": "banglish"}
+{"text": "Sir prai deri kore ashen.", "label": "negative", "lang": "banglish"}
+{"text": "Exam er question onek kothin chilo.", "label": "negative", "lang": "banglish"}
+{"text": "Syllabus onek boro, shesh hoy na.", "label": "negative", "lang": "banglish"}
+{"text": "Sir er porano valo na.", "label": "negative", "lang": "banglish"}
+{"text": "Lab er jontropati gula purano.", "label": "negative", "lang": "banglish"}
+{"text": "Class e kichui bujhina, matha r upor diye jay.", "label": "negative", "lang": "banglish"}
+{"text": "Onek beshi assignment dey, pressure lage.", "label": "negative", "lang": "banglish"}
+{"text": "Sir ragi, prosno korle rag koren.", "label": "negative", "lang": "banglish"}
+{"text": "Room e fan nai, onek gorom.", "label": "negative", "lang": "banglish"}
+{"text": "Majhe majhe class hoy na.", "label": "negative", "lang": "banglish"}
+{"text": "Sir class e ashen na thik moto.", "label": "negative", "lang": "banglish"}
+{"text": "Number dey na thik moto.", "label": "negative", "lang": "banglish"}
+{"text": "Course ta valo lage nai.", "label": "negative", "lang": "banglish"}
+{"text": "Lab class gula faltu.", "label": "negative", "lang": "banglish"}
+{"text": "Sir valo bujhate paren na.", "label": "negative", "lang": "banglish"}
+{"text": "Aro practical class dorkar.", "label": "neutral", "lang": "banglish"}
+{"text": "Slide gula group e diye dile valo hoy.", "label": "neutral", "lang": "banglish"}
+{"text": "Final er age extra class nile valo hoto.", "label": "neutral", "lang": "banglish"}
+{"text": "Amader 3 ta class test hoise.", "label": "neutral", "lang": "banglish"}
+{"text": "Kichu bolar nai.", "label": "neutral", "lang": "banglish"}
+{"text": "Lab report online e submit korar system thakle valo.", "label": "neutral", "lang": "banglish"}
+{"text": "Class time ta sokale hole valo hoy.", "label": "neutral", "lang": "banglish"}
+{"text": "Sir teaches very well kintu lab equipment gula purano.", "label": "negative", "lang": "mixed"}
+{"text": "Sir er explanation onek clear, really helpful.", "label": "positive", "lang": "mixed"}
+{"text": "Class onek interesting chilo, thanks sir.", "label": "positive", "lang": "mixed"}
+{"text": "Teaching style valo, examples gula helpful.", "label": "positive", "lang": "mixed"}
+{"text": "Projector ta often kaj kore na, please fix it.", "label": "negative", "lang": "mixed"}
+{"text": "Sir too fast poray, notes o dey na.", "label": "negative", "lang": "mixed"}
+{"text": "Lab equipment shortage, kit nai.", "label": "negative", "lang": "mixed"}
+{"text": "Question pattern was confusing, bujhi nai.", "label": "negative", "lang": "mixed"}
+{"text": "Overall valo course, no complaints.", "label": "positive", "lang": "mixed"}
+{"text": "Teacher is good, but class e onek noise hoy.", "label": "negative", "lang": "mixed"}
+{"text": "Sir is very supportive, sobar problem solve kore dey.", "label": "positive", "lang": "mixed"}
+{"text": "Syllabus beshi lengthy, time kom.", "label": "negative", "lang": "mixed"}
+{"text": "Please aro example diye bujhaben.", "label": "neutral", "lang": "mixed"}
+{"text": "Marks distribution fair chilo.", "label": "positive", "lang": "mixed"}
+{"text": "AC kaj kore na, room e onek gorom.", "label": "negative", "lang": "mixed"}
+{"text": "স্যার অনেক ভালো পড়ান।", "label": "positive", "lang": "bn"}
+{"text": "ক্লাসে কিছু বুঝি না।", "label": "negative", "lang": "bn"}
+{"text": "ল্যাবের যন্ত্রপাতি পুরনো।", "label": "negative", "lang": "bn"}
+{"text": "স্যারকে ধন্যবাদ।", "label": "positive", "lang": "bn"}
+{"text": "পরীক্ষার প্রশ্ন অনেক কঠিন ছিল।", "label": "negative", "lang": "bn"}
