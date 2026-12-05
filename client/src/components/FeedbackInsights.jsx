@@ -36,7 +36,7 @@ function SentimentBar({ sentiment }) {
   );
 }
 
-function ThemeList({ items, kind }) {
+function ThemeList({ items, kind, onRespond }) {
   if (!items?.length) return <p className="fi-empty">Nothing stands out yet.</p>;
   const max = Math.max(...items.map(t => t[kind]));
   return (
@@ -46,6 +46,12 @@ function ThemeList({ items, kind }) {
           <div className="fi-theme-row">
             <span>{t.label}</span>
             <span className="fi-muted">{t[kind]} of {t.mentions} mention{t.mentions === 1 ? '' : 's'}</span>
+            {onRespond && (
+              <button type="button" className="fi-respond" onClick={() => onRespond(t)}
+                title="Tell students what you will change (You said, we did)">
+                Respond
+              </button>
+            )}
           </div>
           <div className="fi-theme-track">
             <span className={`fi-theme-fill ${kind}`} style={{ width: `${Math.max(8, (100 * t[kind]) / max)}%` }} />
@@ -88,7 +94,7 @@ export function CommentTags({ feedback, field }) {
   );
 }
 
-export default function FeedbackInsights({ endpoint, title = 'Feedback Intelligence', scopeLabel }) {
+export default function FeedbackInsights({ endpoint, title = 'Feedback Intelligence', scopeLabel, onRespond }) {
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -203,7 +209,7 @@ export default function FeedbackInsights({ endpoint, title = 'Feedback Intellige
         <div className="fi-grid">
           <div className="fi-panel">
             <h4 className="fi-panel-title negative">Top issues</h4>
-            <ThemeList items={data.topIssues} kind="negative" />
+            <ThemeList items={data.topIssues} kind="negative" onRespond={onRespond} />
           </div>
           <div className="fi-panel">
             <h4 className="fi-panel-title positive">Strengths</h4>

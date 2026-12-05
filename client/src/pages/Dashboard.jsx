@@ -13,6 +13,7 @@ import AdminAssignments from '../components/AdminAssignments';
 import AdminTeachers from '../components/AdminTeachers';
 import AdminQuestions from '../components/AdminQuestions';
 import AdminInsights from '../components/AdminInsights';
+import { AdminEarlyWarnings } from '../components/EarlyWarnings';
 import './Dashboard.css';
 
 const COLORS = ['#EF4444', '#F59E0B', '#818CF8', '#10B981', '#D4A843'];
@@ -295,6 +296,9 @@ export default function Dashboard() {
 
             {/* Feedback Intelligence (NLP analysis of written comments) */}
             <AdminInsights departments={deptAnalytics} />
+
+            {/* Early warnings and "You said, we did" updates */}
+            <AdminEarlyWarnings departments={deptAnalytics} />
 
             {/* Charts Row */}
             <div className="charts-row">

@@ -14,6 +14,10 @@ const { generateFeedbackExcel } = require('../services/excelReportGenerator');
 const { generateFeedbackWord } = require('../services/wordReportGenerator');
 const { aggregateScores, feedbackAverage } = require('../utils/feedbackScores');
 const { buildInsights } = require('../services/feedbackIntelligence');
+const { teacherAlerts, teacherCourseTrends } = require('../controllers/trendsController');
+const {
+  listCourseActions, createCourseAction, updateCourseAction, deleteCourseAction,
+} = require('../controllers/actionsController');
 
 function enrichAssignment(doc) {
   if (!doc) return doc;
@@ -564,6 +568,14 @@ router.get('/course-feedback/:courseName/insights', teacherAuth, async (req, res
     res.status(500).json({ message: 'Failed to load feedback insights' });
   }
 });
+
+// Early warnings, term-by-term trends and "You said, we did" updates
+router.get('/alerts', teacherAuth, teacherAlerts);
+router.get('/course-feedback/:courseName/trends', teacherAuth, teacherCourseTrends);
+router.get('/course-feedback/:courseName/actions', teacherAuth, listCourseActions);
+router.post('/course-feedback/:courseName/actions', teacherAuth, createCourseAction);
+router.put('/actions/:id', teacherAuth, updateCourseAction);
+router.delete('/actions/:id', teacherAuth, deleteCourseAction);
 
 async function buildTeacherCourseReportData(teacherId, courseName) {
   const feedbacks = await Feedback.find({ teacher: teacherId, courseName })

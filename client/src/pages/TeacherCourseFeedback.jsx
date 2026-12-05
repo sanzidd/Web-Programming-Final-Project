@@ -1,5 +1,5 @@
 /* eslint-disable react-hooks/exhaustive-deps */
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
@@ -10,6 +10,8 @@ import {
   BookOpen, User, Target, FlaskConical, Presentation, Layers
 } from 'lucide-react';
 import FeedbackInsights, { CommentTags } from '../components/FeedbackInsights';
+import CourseTrends from '../components/EarlyWarnings';
+import CourseActions from '../components/CourseActions';
 import './TeacherCourseFeedback.css';
 
 function scoreToLabel(score) {
@@ -80,6 +82,14 @@ export default function TeacherCourseFeedback() {
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [exportingWord, setExportingWord] = useState(false);
+  const [respondTo, setRespondTo] = useState(null);
+  const actionsRef = useRef(null);
+
+  // "Respond" next to a top issue opens the "You said, we did" form for it.
+  const respond = (issue) => {
+    setRespondTo({ theme: issue.theme, issue: `Students raised concerns about ${issue.label.toLowerCase()}.` });
+    setTimeout(() => actionsRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
 
   useEffect(() => {
     if (!isTeacher) {
@@ -229,8 +239,15 @@ export default function TeacherCourseFeedback() {
 
         {/* Feedback Intelligence: automatic analysis of the written comments */}
         {feedbacks.length > 0 && (
-          <FeedbackInsights endpoint={`/teacher-auth/course-feedback/${encodeURIComponent(courseName)}/insights`} />
+          <FeedbackInsights endpoint={`/teacher-auth/course-feedback/${encodeURIComponent(courseName)}/insights`}
+            onRespond={respond} />
         )}
+
+        {/* Early warnings: this course compared with earlier terms */}
+        {feedbacks.length > 0 && <CourseTrends courseName={courseName} />}
+
+        {/* "You said, we did": changes made because of the feedback, shown to students */}
+        <CourseActions courseName={courseName} prefill={respondTo} sectionRef={actionsRef} />
 
         {/* Individual Feedbacks */}
         <div className="tcf-section">

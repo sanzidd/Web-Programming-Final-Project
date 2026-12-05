@@ -10,6 +10,7 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
 import api from '../services/api';
+import { StudentActions } from '../components/CourseActions';
 import './StudentDashboard.css';
 
 export default function StudentDashboard() {
@@ -313,6 +314,9 @@ export default function StudentDashboard() {
             </div>
           </motion.div>
         </div>
+
+        {/* "You said, we did": changes teachers made because of student feedback */}
+        <StudentActions />
 
         {/* Controls: Tabs & Search */}
         <div className="student-controls-row">

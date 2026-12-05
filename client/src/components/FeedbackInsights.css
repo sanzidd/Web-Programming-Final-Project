@@ -213,6 +213,23 @@ html[data-theme="light"] .fi-panel { background: #F8FAFD; }
 }
 
 .fi-theme-row .fi-muted { font-size: var(--fs-xs); white-space: nowrap; }
+.fi-theme-row:has(.fi-respond) { align-items: center; }
+.fi-theme-row:has(.fi-respond) > span:first-child { flex: 1; }
+
+/* "Respond" next to a top issue */
+.fi-respond {
+  background: none;
+  border: 1px solid var(--border-default);
+  border-radius: 999px;
+  padding: 1px 9px;
+  font-size: var(--fs-xs);
+  color: var(--primary-color);
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fi-respond:hover { border-color: var(--primary-color); }
 
 .fi-theme-track { height: 6px; border-radius: 999px; background: var(--border-default); overflow: hidden; }
 .fi-theme-fill { display: block; height: 100%; border-radius: 999px; }

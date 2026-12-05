@@ -10,6 +10,7 @@ import {
   Calendar, Clock, FileSpreadsheet, FileText, CheckCircle2, AlertCircle
 } from 'lucide-react';
 import './TeacherDashboard.css';
+import { TeacherAlerts } from '../components/EarlyWarnings';
 
 function toLocalDatetimeInputValue(dateVal) {
   if (!dateVal) return '';
@@ -341,6 +342,9 @@ export default function TeacherDashboard() {
             <div className="td-stat-label">CO Attainment</div>
           </div>
         </div>
+
+        {/* Early warnings across all courses */}
+        <TeacherAlerts />
 
         {/* Rating Breakdown */}
         <div className="td-section">

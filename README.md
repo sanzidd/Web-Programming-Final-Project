@@ -41,6 +41,8 @@ The **RUET Teacher Feedback System** is a full-stack web application developed a
 - 📁 **Feedback Archive** — Historical records browsable by department or course
 - 📱 **Responsive Design** — Fully functional across desktop and mobile devices
 - 🧠 **Feedback Intelligence (NLP)** — Sentiment and theme analysis of English, Banglish and Bangla comments, top issues per course, an automatic summary for teachers, removal of personal details and masking of abusive language ([details](nlp-service/README.md))
+- 📈 **Early Warnings** — Each course is compared with its previous term; teachers and the admin are alerted to rating drops, rising negative comments, new or widespread issues and low response rates before the deadline. Alerts appear only when a change is statistically significant (Welch's t-test, Fisher's exact test)
+- 📣 **You Said, We Did** — Teachers post what they changed because of the feedback; students see the updates for their courses, and the system checks whether complaints about that topic fell afterwards
 ---
  
 ## 🗂️ Project Structure
