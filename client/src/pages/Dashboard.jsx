@@ -4,7 +4,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import { 
   MessageSquare, Star, Users, Building2, TrendingUp, TrendingDown,
-  ArrowUpRight, Clock, ChevronRight, Download, BookOpen, UserCheck, Key, Trash2, FileQuestion
+  ArrowUpRight, Clock, ChevronRight, Download, BookOpen, UserCheck, Key, Trash2, FileQuestion, FlaskConical
 } from 'lucide-react';
 import { PieChart, Pie, Cell, BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, CartesianGrid } from 'recharts';
 import api from '../services/api';
@@ -14,6 +14,7 @@ import AdminTeachers from '../components/AdminTeachers';
 import AdminQuestions from '../components/AdminQuestions';
 import AdminInsights from '../components/AdminInsights';
 import { AdminEarlyWarnings } from '../components/EarlyWarnings';
+import DemoDataModal from '../components/DemoDataModal';
 import './Dashboard.css';
 
 const COLORS = ['#EF4444', '#F59E0B', '#818CF8', '#10B981', '#D4A843'];
@@ -68,6 +69,9 @@ export default function Dashboard() {
   const [bottomTeachers, setBottomTeachers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showPasswordModal, setShowPasswordModal] = useState(false);
+  const [showDemoModal, setShowDemoModal] = useState(false);
+  // Bumped after demo data changes so the insight and early-warning panels load again.
+  const [dataVersion, setDataVersion] = useState(0);
   const [passwordForm, setPasswordForm] = useState({ currentPassword: '', newPassword: '', confirmPassword: '' });
 
   const handlePasswordChange = async (e) => {
@@ -204,6 +208,14 @@ export default function Dashboard() {
             <p className="dashboard-subtitle">Overview of teacher feedback analytics</p>
           </div>
           <div className="dashboard-actions" style={{ flexWrap: 'wrap', gap: '10px' }}>
+            <button
+              onClick={() => setShowDemoModal(true)}
+              className="btn btn-secondary btn-sm"
+              title="Add realistic demo feedback to up to 5 courses, or remove it again"
+            >
+              <FlaskConical size={14} />
+              Demo Data
+            </button>
             <button 
               onClick={handleResetTestData} 
               className="btn btn-secondary btn-sm"
@@ -295,10 +307,10 @@ export default function Dashboard() {
             </div>
 
             {/* Feedback Intelligence (NLP analysis of written comments) */}
-            <AdminInsights departments={deptAnalytics} />
+            <AdminInsights key={`insights-${dataVersion}`} departments={deptAnalytics} />
 
             {/* Early warnings and "You said, we did" updates */}
-            <AdminEarlyWarnings departments={deptAnalytics} />
+            <AdminEarlyWarnings key={`warnings-${dataVersion}`} departments={deptAnalytics} />
 
             {/* Charts Row */}
             <div className="charts-row">
@@ -486,6 +498,13 @@ export default function Dashboard() {
         {activeTab === 'teachers' && <AdminTeachers />}
         {activeTab === 'questions' && <AdminQuestions />}
       </div>
+
+      {showDemoModal && (
+        <DemoDataModal
+          onClose={() => setShowDemoModal(false)}
+          onChanged={() => { fetchData(); setDataVersion(v => v + 1); }}
+        />
+      )}
 
       {showPasswordModal && (
         <div style={{

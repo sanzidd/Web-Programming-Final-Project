@@ -12,6 +12,8 @@ const studentSchema = new mongoose.Schema({
   resetCode: { type: String },
   resetCodeExpires: { type: Date },
   resetAttempts: { type: Number, default: 0 },
+  // Demo student created from the admin dashboard (cannot log in; removed with the demo data)
+  isDemo: { type: Boolean, select: false },
 }, { timestamps: true });
 
 // Hash password before saving

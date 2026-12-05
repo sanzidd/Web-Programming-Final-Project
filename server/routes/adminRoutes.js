@@ -32,6 +32,7 @@ const {
 const { getInsights, getNlpStatus, reanalyze } = require('../controllers/insightsController');
 const { adminAlerts } = require('../controllers/trendsController');
 const { adminListActions, adminDeleteAction } = require('../controllers/actionsController');
+const { getDemoData, createDemoData, deleteDemoData } = require('../controllers/demoDataController');
 const { auth } = require('../middleware/auth');
 
 router.post('/login', login);
@@ -78,6 +79,11 @@ router.post('/nlp/reanalyze', auth, reanalyze);
 router.get('/alerts', auth, adminAlerts);
 router.get('/actions', auth, adminListActions);
 router.delete('/actions/:id', auth, adminDeleteAction);
+
+// Demo data (demo students and their feedback, removable in one step)
+router.get('/demo-data', auth, getDemoData);
+router.post('/demo-data', auth, createDemoData);
+router.delete('/demo-data', auth, deleteDemoData);
 
 // Teacher registration approval routes
 router.get('/pending-teachers', auth, getPendingTeachers);
