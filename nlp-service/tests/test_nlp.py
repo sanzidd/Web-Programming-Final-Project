@@ -79,12 +79,14 @@ def test_banglish_theme_words():
 
 
 # ---------- moderation ----------
-@pytest.mark.parametrize("text", ["you are an idiot", "f**k this", "sh1t class", "f u c k", "fuuuuck", "sir ekta gadha"])
+@pytest.mark.parametrize("text", ["you are an idiot", "f**k this", "sh1t class", "f u c k", "fuuuuck", "sir ekta gadha",
+                                  "what an ass", "shiiit", "baaal"])
 def test_abuse_is_flagged(text):
     assert moderate(text)["flagged"]
 
 
-@pytest.mark.parametrize("text", ["The ball and class pass", "assessment was fair", "Classes are useful", "valo"])
+@pytest.mark.parametrize("text", ["The ball and class pass", "assessment was fair", "Classes are useful", "valo",
+                                  "The plan was followed exactly as announced", "As soon as possible please"])
 def test_clean_text_not_flagged(text):
     assert not moderate(text)["flagged"]
 

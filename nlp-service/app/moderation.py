@@ -23,7 +23,9 @@ def normalise(word: str) -> str:
 
 
 _LEXICON = {normalise(k): v for k, v in ABUSE_LEXICON.items()}
-_LEXICON_SINGLE = {_collapse(k, 1): v for k, v in _LEXICON.items()}
+# Stretched spellings ("baaal", "shiiit") are matched with repeated letters collapsed. Collapsed forms
+# shorter than 3 letters are left out: "ass" would become "as" and flag every "as" in a comment.
+_LEXICON_SINGLE = {s: v for s, v in ((_collapse(k, 1), v) for k, v in _LEXICON.items()) if len(s) >= 3}
 _PREFIXES = {normalise(k): v for k, v in ABUSE_PREFIXES.items()}
 
 

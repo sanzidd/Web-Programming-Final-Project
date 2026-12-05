@@ -134,6 +134,9 @@ const feedbackSchema = new mongoose.Schema({
     straightLined: Boolean,                  // the same rating was given to every question
     piiRedacted: Number,                     // personal details removed from the comments
   },
+
+  // Demo data added from the admin dashboard (removed again with one click; hidden from queries)
+  isDemo: { type: Boolean, select: false },
 }, { timestamps: true });
 
 // Index for efficient analytics queries
