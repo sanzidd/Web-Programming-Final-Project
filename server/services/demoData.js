@@ -4,7 +4,11 @@
  *  - buildDemoSet(): pure generator (no database), used by the functions below and by the tests.
  *  - demoStatus() / addDemoData() / removeDemoData(): read, create and delete the demo set.
  *
- * Demo students, feedback and submission logs carry `isDemo: true`, so they can be removed
+ * Besides this term's feedback, the set holds the previous term's feedback for the same courses and
+ * "You said, we did" updates from their teachers, so the early warnings have a previous term
+ * to compare with (see STORIES).
+ *
+ * Demo students, feedback, submission logs and teacher updates carry `isDemo: true`, so they can be removed
  * without touching real data. Demo students get rolls with serial 181 and above (beyond any
  * department's intake, so they never take a real student's roll) and a random password that
  * nobody knows, so nobody can log in as one.
@@ -23,12 +27,15 @@ const { aggregateScores } = require('../utils/feedbackScores');
 const { assessQuality } = require('../utils/responseQuality');
 const { DEPT_CODE_BY_ROLL_DIGITS, twoDigitSeries } = require('../utils/rollUtils');
 const { resolveCOQuestionText } = require('./reportSectionBuilder');
+const CourseAction = require('../models/CourseAction');
 const TEXT = require('../seed/demoContent');
+const STORY_TEXT = require('../seed/demoStories');
 
 const STUDENTS_PER_COURSE = 60;
 const MAX_COURSES = 5;
 const FIRST_SERIAL = 181;
 const DAY = 24 * 60 * 60 * 1000;
+const HALF_YEAR = 182 * DAY;
 
 /**
  * Course profiles: mean rating per part of the form and which teacher comments to use.
@@ -44,12 +51,55 @@ const PROFILES = {
 };
 const PROFILE_ORDER = ['clear', 'fast', 'exams', 'dry', 'facilities'];
 
-// Per course: 40 teacher comments, the other 20 feedbacks get a content or facilities comment,
-// plus a few students who write in more than one box.
+/**
+ * Course stories: how each course did in the previous term (an earlier batch of students) and
+ * the share of commenting students who complain about one theme. Together with the teacher
+ * updates in seed/demoStories.js they give the early warnings a real department would see,
+ * because services/trends.js compares every course with its previous term:
+ *   clear       too fast last term; the teacher slowed down and complaints fell ("change worked")
+ *   fast        well rated last term, too fast this term (rating dropped, new issue)
+ *   exams       exam complaints last term; a change was made, but students still raise them
+ *   dry         much the same as last term
+ *   facilities  lab (or classroom) problems in both terms (widespread issue)
+ */
+const STORIES = {
+  clear: {
+    past: { teacher: 3.5, content: 3.8, co: 3.6, assess: 3.7, facilities: 3.6 },
+    pastIssues: { pace: 0.42, materials: 0.15 },
+    issues: {},
+  },
+  fast: {
+    past: { teacher: 4.6, content: 4.4, co: 4.4, assess: 4.2, facilities: 3.9 },
+    pastIssues: {},
+    issues: { pace: 0.3 },
+  },
+  exams: {
+    past: { teacher: 3.9, content: 3.6, co: 3.5, assess: 2.8, facilities: 3.5 },
+    pastIssues: { assessment: 0.33 },
+    issues: { assessment: 0.28 },
+  },
+  dry: {
+    past: { teacher: 3.4, content: 3.5, co: 3.4, assess: 3.6, facilities: 3.4 },
+    pastIssues: {},
+    issues: {},
+  },
+  facilities: {
+    past: { teacher: 4.0, content: 3.9, co: 3.8, assess: 3.8, facilities: 2.6 },
+    pastIssues: { equipment: 0.38 },
+    issues: { equipment: 0.34 },
+  },
+};
+
+// Per course this term: 40 teacher comments, the other 20 feedbacks get a content or facilities
+// comment, plus a few students who write in more than one box.
 const TEACHER_COMMENTS = 40;
 const EXTRA_CONTENT = 3;
 const EXTRA_FACILITIES = 3;
 const EXTRA_FACILITIES_FOCUS = 9;
+
+// Previous term: fewer responses, and not everyone wrote a comment.
+const PAST_RESPONSES = [40, 48];
+const PAST_COMMENT_RATE = [0.6, 0.7];
 
 // ── small helpers ──
 function mulberry32(seed) {
@@ -187,6 +237,248 @@ function assignmentSeries(a) {
 
 const ROLL_DIGITS_BY_CODE = Object.fromEntries(Object.entries(DEPT_CODE_BY_ROLL_DIGITS).map(([d, c]) => [c, d]));
 
+/** Where complaints about a story theme are written on the form, and the comments for them. */
+function issueSource(theme, lab) {
+  if (theme === 'pace') return { box: 'teacher', groups: [STORY_TEXT.issues.pace, TEXT.teacher.fast] };
+  if (theme === 'assessment') return { box: 'teacher', groups: [STORY_TEXT.issues.assessment, TEXT.teacher.exams] };
+  if (theme === 'materials') return { box: 'content', groups: [STORY_TEXT.issues.materials, TEXT.content] };
+  return lab
+    ? { box: 'facilities', groups: [STORY_TEXT.issues.lab, TEXT.facilities.lab] }
+    : { box: 'facilities', groups: [STORY_TEXT.issues.classroom, TEXT.facilities.classroom] };
+}
+
+/**
+ * Which comment boxes each respondent writes in: Map(index -> Set of 'teacher' | 'content' | 'facilities').
+ * `writers` comment; most of them on the teacher, the rest on the content or the facilities,
+ * and a few in two boxes.
+ */
+function boxPlan({ writers, teacherCount, extraContent, extraFacilities, rng }) {
+  const boxes = new Map(writers.map(i => [i, new Set()]));
+  const toTeacher = writers.slice(0, teacherCount);
+  const rest = writers.slice(teacherCount);
+  const half = Math.ceil(rest.length / 2);
+  toTeacher.forEach(i => boxes.get(i).add('teacher'));
+  rest.slice(0, half).forEach(i => boxes.get(i).add('content'));
+  rest.slice(half).forEach(i => boxes.get(i).add('facilities'));
+  const twice = shuffle(toTeacher, rng);
+  twice.slice(0, extraContent).forEach(i => boxes.get(i).add('content'));
+  twice.slice(extraContent, extraContent + extraFacilities).forEach(i => boxes.get(i).add('facilities'));
+  return boxes;
+}
+
+/**
+ * Feedback for one offering of a course: this term's (one per demo student) or the previous term's.
+ *
+ * @param {object}   o
+ * @param {object[]} o.people   one per response: { attitude, session (0..1 through the window) }
+ * @param {Map}      o.boxes    from boxPlan(); people missing from it write no comment
+ * @param {object}   o.issues   { theme: share of the commenting students who complain about it }
+ * @param {object}   o.groups   comment lists for the 'teacher', 'content' and 'facilities' boxes
+ * @param {Set}      o.seen     signatures of the feedbacks made so far (keeps every feedback different)
+ */
+function offeringFeedback(o) {
+  const { a, p, lab, people, boxes, issues, window, groups, bank, rng, form, courseIndex, assignmentId, seen } = o;
+
+  const scores = people.map(person => {
+    const att = person.attitude + normal(rng) * 0.2;
+    return {
+      att,
+      teacher: clampScore(p.teacher + att + normal(rng) * 0.45),
+      content: clampScore(p.content + 0.8 * att + normal(rng) * 0.5),
+      facilities: clampScore(p.facilities + 0.5 * att + normal(rng) * 0.6),
+    };
+  });
+
+  // Complaints about the story's theme come from the students who rated that part lowest;
+  // a complaint never comes with a top rating.
+  const issueOf = new Map();
+  const writers = [...boxes.keys()];
+  Object.entries(issues || {}).forEach(([theme, share]) => {
+    const src = issueSource(theme, lab);
+    writers.filter(i => !issueOf.has(i))
+      .map(i => ({ i, s: scores[i][src.box], r: rng() }))
+      .sort((x, y) => x.s - y.s || x.r - y.r)
+      .slice(0, Math.round(share * writers.length))
+      .forEach(({ i }) => {
+        const s = scores[i];
+        if (s[src.box] >= 4) {
+          s[src.box] = 3;
+          s.att -= 0.3;
+        }
+        const text = bank.pick(src.groups, s[src.box] <= 2 ? 'negative' : 'mixed');
+        if (text) {
+          issueOf.set(i, { box: src.box, text });
+          boxes.get(i).add(src.box);
+        }
+      });
+  });
+
+  const { cc, coQ, fac, ct, custom } = form;
+  const feedbacks = [];
+  people.forEach((person, i) => {
+    const s = scores[i];
+    const mine = boxes.get(i);
+    const issue = issueOf.get(i);
+    const pick = (box, score) => {
+      if (issue?.box === box) return issue.text;
+      return mine?.has(box) ? bank.pick(groups[box], bucketFor(score, rng)) : null;
+    };
+    let teacherComment = pick('teacher', s.teacher);
+    let contentComment = pick('content', s.content);
+    let facilitiesComment = pick('facilities', s.facilities);
+    if (mine && !teacherComment && !contentComment && !facilitiesComment) {
+      teacherComment = bank.pick(groups.teacher, bucketFor(s.teacher, rng));
+      if (!teacherComment) contentComment = bank.pick(groups.content, bucketFor(s.content, rng));
+      if (!teacherComment && !contentComment) facilitiesComment = bank.pick(groups.facilities, bucketFor(s.facilities, rng));
+    }
+    let commentKey = [teacherComment, contentComment, facilitiesComment].map(t => t || '').join('|');
+
+    // Ratings. A feedback without comments that repeats another one (all 5s, say) is drawn again,
+    // and if that does not help, the student writes a comment.
+    let parts;
+    for (let attempt = 0; attempt < 20; attempt++) {
+      const around = (base, spread) => clampScore(base + normal(rng) * spread);
+      const coFeedback = (a.courseOutcomes || []).map((co, idx) => {
+        const coNumber = Number(co.coNumber) || idx + 1;
+        const means = [p.co + 0.8 * s.att, (p.co + p.teacher) / 2 + 0.9 * s.att, p.assess + 0.8 * s.att];
+        const responses = sectionResponses(coQ, (q) => clampScore((means[q] ?? p.co + s.att) + normal(rng) * 0.5),
+          (tmpl) => resolveCOQuestionText(tmpl, coNumber));
+        return {
+          coNumber,
+          coTitle: String(co.title || '').trim(),
+          coDescription: String(co.description || '').trim(),
+          responses,
+          q1_contentAligned: responses[0]?.score,
+          q2_methodsEffective: responses[1]?.score,
+          q3_assessmentAppropriate: responses[2]?.score,
+          comment: '',
+        };
+      });
+      parts = {
+        coFeedback,
+        cc: sectionResponses(cc, (q) => (q === 0 ? s.content : around(s.content, 0.5))),
+        fac: sectionResponses(fac, (q) => (q === 0 ? s.facilities : around(s.facilities, 0.5))),
+        ct: sectionResponses(ct, (q) => (q === 0 ? s.teacher : around(s.teacher, 0.4))),
+        custom: custom.map(sec => ({
+          sectionId: sec.id,
+          title: sec.title,
+          scaleType: sec.scaleType === 'rating' ? 'rating' : 'likert',
+          responses: sectionResponses(sec.qs, () => clampScore((p.teacher + p.content) / 2 + s.att + normal(rng) * 0.5)),
+          comment: '',
+        })),
+      };
+      const scoresKey = [parts.cc, parts.fac, parts.ct, ...parts.coFeedback.map(c => c.responses), ...parts.custom.map(c => c.responses)]
+        .map(list => list.map(r => r.score).join('')).join('/');
+      if (commentKey === '||' && attempt >= 4 && seen.has(`${commentKey}|${scoresKey}`)) {
+        teacherComment = bank.pick(groups.teacher, bucketFor(s.teacher, rng));
+        commentKey = `${teacherComment || ''}||`;
+      }
+      const signature = `${commentKey}|${scoresKey}`;
+      if (!seen.has(signature) || commentKey !== '||') {
+        seen.add(signature);
+        break;
+      }
+    }
+
+    // Students give feedback for all their courses in one sitting, a few minutes apart.
+    const at = new Date(Math.round(window.start + person.session * (window.end - window.start)
+      + courseIndex * (2 + rng() * 6) * 60 * 1000));
+    const createdAt = at.getTime() > window.end ? new Date(window.end - rng() * 60 * 60 * 1000) : at;
+
+    const feedback = {
+      _id: new mongoose.Types.ObjectId(),
+      isDemo: true,
+      teacher: a.teacher?._id || a.teacher,
+      department: a.department?._id || a.department,
+      assignment: assignmentId,
+      courseName: a.courseName,
+      courseContentOrg: {
+        responses: parts.cc,
+        ...(parts.cc[0] ? { q1_upToDate: parts.cc[0].score } : {}),
+        comment: contentComment || '',
+      },
+      coFeedback: parts.coFeedback,
+      academicFacilities: {
+        responses: parts.fac,
+        ...(parts.fac[0] ? { q1_infrastructure: parts.fac[0].score } : {}),
+        comment: facilitiesComment || '',
+      },
+      courseTeacherEval: {
+        responses: parts.ct,
+        ...(parts.ct[0] ? { rating: parts.ct[0].score } : {}),
+        comment: teacherComment || '',
+      },
+      customSections: parts.custom,
+      sentiment: null,
+      nlp: { status: 'pending', attempts: 0 },
+      createdAt,
+      updatedAt: createdAt,
+    };
+    feedback.quality = { ...assessQuality(feedback), piiRedacted: 0 };
+    feedbacks.push(feedback);
+  });
+  const avgTeacherRating = Math.round((scores.reduce((sum, x) => sum + x.teacher, 0) / scores.length) * 100) / 100;
+  return { feedbacks, avgTeacherRating };
+}
+
+/** Start of the half-year term (Jan-Jun or Jul-Dec, as in services/trends.js) that contains `ms`. */
+function termStart(ms) {
+  const d = new Date(ms);
+  return new Date(d.getFullYear(), d.getMonth() < 6 ? 0 : 6, 1).getTime();
+}
+
+/**
+ * The feedback window of the course's previous offering: about half a year earlier, always in
+ * the term just before this one (so it is the term the early warnings compare with).
+ */
+function previousTermWindow({ start, end }, jitter) {
+  const len = end - start;
+  const thisTerm = termStart(end);
+  const prevTerm = termStart(thisTerm - DAY);
+  const pastEnd = Math.min(Math.max(end - HALF_YEAR - jitter, prevTerm + len + DAY), thisTerm - DAY);
+  return { start: pastEnd - len, end: pastEnd };
+}
+
+/**
+ * "You said, we did" updates for one course. Updates about last term's feedback were posted
+ * after it (the "done" ones were finished well before this term's feedback, so this term's
+ * feedback shows whether they worked); the others were posted in the last few days.
+ */
+function demoActions({ a, profileName, lab, window, nowMs, rng }) {
+  const key = profileName === 'facilities' ? (lab ? 'lab' : 'classroom') : profileName;
+  const at = (ms) => new Date(Math.round(ms));
+  return (STORY_TEXT.actions[key] || []).map(t => {
+    let createdAt; let updatedAt; let doneAt = null;
+    if (t.when === 'this_term') {
+      createdAt = Math.min(nowMs - 60 * 60 * 1000, Math.max(window.start + 6 * 60 * 60 * 1000, nowMs - (6 + rng() * 48) * 60 * 60 * 1000));
+      updatedAt = t.status === 'planned' ? createdAt : Math.min(nowMs - 30 * 60 * 1000, createdAt + rng() * 20 * 60 * 60 * 1000);
+    } else if (t.status === 'done') {
+      doneAt = window.start - (40 + rng() * 30) * DAY;
+      createdAt = doneAt - (15 + rng() * 20) * DAY;
+      updatedAt = doneAt;
+    } else {
+      // Still open: posted early and last updated before the finished ones.
+      createdAt = window.start - (110 + rng() * 30) * DAY;
+      updatedAt = t.status === 'planned' ? createdAt : window.start - (80 + rng() * 15) * DAY;
+    }
+    return {
+      _id: new mongoose.Types.ObjectId(),
+      isDemo: true,
+      teacher: a.teacher?._id || a.teacher,
+      courseName: a.courseName,
+      courseCode: a.courseCode || '',
+      department: a.department?._id || a.department,
+      theme: t.theme,
+      issue: t.issue,
+      action: t.action,
+      status: t.status,
+      doneAt: doneAt === null ? null : at(doneAt),
+      createdAt: at(createdAt),
+      updatedAt: at(updatedAt),
+    };
+  });
+}
+
 /**
  * Builds the whole demo set in memory.
  *
@@ -198,7 +490,8 @@ const ROLL_DIGITS_BY_CODE = Object.fromEntries(Object.entries(DEPT_CODE_BY_ROLL_
  * @param {object} [opts.seriesByDepartment] series to use for "all series" assignments, by department id
  * @param {Set}    [opts.takenRolls] rolls that already exist
  * @param {string} [opts.passwordHash]
- * @returns {{ students: object[], feedbacks: object[], logs: object[], courses: object[] }}
+ * @returns {{ students: object[], feedbacks: object[], pastFeedbacks: object[], logs: object[],
+ *   actions: object[], courses: object[] }}  feedbacks: this term's; pastFeedbacks: the previous term's
  */
 function buildDemoSet({
   assignments, config, now = new Date(), seed = Date.now(), seriesByDepartment = {},
@@ -265,142 +558,98 @@ function buildDemoSet({
     cohorts.set(c.key, members);
   }
 
-  // Feedback.
-  const cc = questionsOf(config.courseContent);
-  const coQ = questionsOf(config.coSection);
-  const fac = questionsOf(config.facilities);
-  const ct = questionsOf(config.courseTeacher);
-  const custom = (config.customSections || []).map(s => ({ ...s, qs: questionsOf(s) })).filter(s => s.qs.length > 0);
+  // Feedback form.
+  const form = {
+    cc: questionsOf(config.courseContent),
+    coQ: questionsOf(config.coSection),
+    fac: questionsOf(config.facilities),
+    ct: questionsOf(config.courseTeacher),
+    custom: (config.customSections || []).map(s => ({ ...s, qs: questionsOf(s) })).filter(s => s.qs.length > 0),
+  };
 
+  const jitter = Math.floor(rng() * 10) * DAY;   // the previous offering, about half a year back
+  const seen = new Set();
   const feedbacks = [];
+  const pastFeedbacks = [];
   const logs = [];
+  const actions = [];
   const courses = [];
-  assignments.forEach((a, courseIndex) => {
+  const plans = assignments.map((a, courseIndex) => {
     const profileName = profileOf.get(idOf(a));
-    const p = PROFILES[profileName];
-    const lab = isLabCourse(a);
-    const members = cohorts.get(cohortKeyOf(a).key);
-
     // Feedback window: the last 9 days before the deadline (or now), not before the course was assigned.
     const deadline = a.feedbackDeadline ? new Date(a.feedbackDeadline).getTime() : NaN;
     const end = Math.min(nowMs - 10 * 60 * 1000, Number.isFinite(deadline) ? deadline - 30 * 60 * 1000 : Infinity);
     let start = Math.max(end - 9 * DAY, a.createdAt ? new Date(a.createdAt).getTime() + 30 * 60 * 1000 : -Infinity);
     if (end - start < 6 * 60 * 60 * 1000) start = end - 6 * 60 * 60 * 1000;
+    // All of it in one term, since the early warnings compare whole terms.
+    start = Math.max(start, Math.min(termStart(end) + 60 * 60 * 1000, end - 60 * 60 * 1000));
+    return { a, courseIndex, profileName, p: PROFILES[profileName], story: STORIES[profileName], lab: isLabCourse(a), window: { start, end } };
+  });
 
-    // Which feedbacks get which comments (every feedback gets at least one).
-    const order = shuffle(members.map((_, i) => i), rng);
-    const nTeacher = Math.min(TEACHER_COMMENTS, order.length);
-    const withTeacher = new Set(order.slice(0, nTeacher));
-    const rest = order.slice(nTeacher);
-    const half = Math.ceil(rest.length / 2);
-    const withContent = new Set(rest.slice(0, half));
-    const withFacilities = new Set(rest.slice(half));
-    const teacherOnes = shuffle([...withTeacher], rng);
-    teacherOnes.slice(0, EXTRA_CONTENT).forEach(i => withContent.add(i));
-    const extraFac = profileName === 'facilities' ? EXTRA_FACILITIES_FOCUS : EXTRA_FACILITIES;
-    teacherOnes.slice(EXTRA_CONTENT, EXTRA_CONTENT + extraFac).forEach(i => withFacilities.add(i));
-
-    const teacherGroups = [
-      lab ? TEXT.teacher.lab : null,
-      p.comments ? TEXT.teacher[p.comments] : null,
-      TEXT.teacher.general,
-    ];
-    const facilityGroups = lab
-      ? [TEXT.facilities.lab, TEXT.facilities.classroom]
-      : [TEXT.facilities.classroom];
-
-    let sum = 0;
-    members.forEach((s, i) => {
-      const att = s.attitude + normal(rng) * 0.2;
-      const teacherScore = clampScore(p.teacher + att + normal(rng) * 0.45);
-      const contentScore = clampScore(p.content + 0.8 * att + normal(rng) * 0.5);
-      const facilitiesScore = clampScore(p.facilities + 0.5 * att + normal(rng) * 0.6);
-      const around = (base, spread = 0.45) => clampScore(base + normal(rng) * spread);
-
-      const coFeedback = (a.courseOutcomes || []).map((co, idx) => {
-        const coNumber = Number(co.coNumber) || idx + 1;
-        const means = [p.co + 0.8 * att, (p.co + p.teacher) / 2 + 0.9 * att, p.assess + 0.8 * att];
-        const responses = sectionResponses(coQ, (q) => clampScore((means[q] ?? p.co + att) + normal(rng) * 0.5),
-          (tmpl) => resolveCOQuestionText(tmpl, coNumber));
-        return {
-          coNumber,
-          coTitle: String(co.title || '').trim(),
-          coDescription: String(co.description || '').trim(),
-          responses,
-          q1_contentAligned: responses[0]?.score,
-          q2_methodsEffective: responses[1]?.score,
-          q3_assessmentAppropriate: responses[2]?.score,
-          comment: '',
-        };
-      });
-
-      const ccResponses = sectionResponses(cc, (q) => (q === 0 ? contentScore : around(contentScore, 0.5)));
-      const facResponses = sectionResponses(fac, (q) => (q === 0 ? facilitiesScore : around(facilitiesScore, 0.5)));
-      const ctResponses = sectionResponses(ct, (q) => (q === 0 ? teacherScore : around(teacherScore, 0.4)));
-      const customSections = custom.map(sec => ({
-        sectionId: sec.id,
-        title: sec.title,
-        scaleType: sec.scaleType === 'rating' ? 'rating' : 'likert',
-        responses: sectionResponses(sec.qs, () => clampScore((p.teacher + p.content) / 2 + att + normal(rng) * 0.5)),
-        comment: '',
-      }));
-
-      let teacherComment = withTeacher.has(i) ? bank.pick(teacherGroups, bucketFor(teacherScore, rng)) : null;
-      let contentComment = withContent.has(i) ? bank.pick([TEXT.content], bucketFor(contentScore, rng)) : null;
-      let facilitiesComment = withFacilities.has(i) ? bank.pick(facilityGroups, bucketFor(facilitiesScore, rng)) : null;
-      if (!teacherComment && !contentComment && !facilitiesComment) {
-        teacherComment = bank.pick(teacherGroups, bucketFor(teacherScore, rng));
-        if (!teacherComment) contentComment = bank.pick([TEXT.content], bucketFor(contentScore, rng));
-        if (!teacherComment && !contentComment) facilitiesComment = bank.pick(facilityGroups, bucketFor(facilitiesScore, rng));
-      }
-
-      // Students give feedback for all their courses in one sitting, a few minutes apart.
-      const at = new Date(Math.round(start + s.session * (end - start) + courseIndex * (2 + rng() * 6) * 60 * 1000));
-      const createdAt = at.getTime() > end ? new Date(end - rng() * 60 * 60 * 1000) : at;
-
-      const feedback = {
-        _id: new mongoose.Types.ObjectId(),
-        isDemo: true,
-        teacher: a.teacher?._id || a.teacher,
-        department: a.department?._id || a.department,
-        assignment: a._id,
-        courseName: a.courseName,
-        courseContentOrg: {
-          responses: ccResponses,
-          ...(ccResponses[0] ? { q1_upToDate: ccResponses[0].score } : {}),
-          comment: contentComment || '',
-        },
-        coFeedback,
-        academicFacilities: {
-          responses: facResponses,
-          ...(facResponses[0] ? { q1_infrastructure: facResponses[0].score } : {}),
-          comment: facilitiesComment || '',
-        },
-        courseTeacherEval: {
-          responses: ctResponses,
-          ...(ctResponses[0] ? { rating: ctResponses[0].score } : {}),
-          comment: teacherComment || '',
-        },
-        customSections,
-        sentiment: null,
-        nlp: { status: 'pending', attempts: 0 },
-        createdAt,
-        updatedAt: createdAt,
-      };
-      feedback.quality = { ...assessQuality(feedback), piiRedacted: 0 };
-      sum += teacherScore;
-      feedbacks.push(feedback);
-      logs.push({ student: s._id, assignment: a._id, isDemo: true, createdAt, updatedAt: createdAt });
+  // This term first, so its comments come from the main lists.
+  plans.forEach(({ a, courseIndex, profileName, p, story, lab, window }) => {
+    const members = cohorts.get(cohortKeyOf(a).key);
+    const writers = shuffle(members.map((_, i) => i), rng);
+    const boxes = boxPlan({
+      writers,
+      teacherCount: Math.min(TEACHER_COMMENTS, writers.length),
+      extraContent: EXTRA_CONTENT,
+      extraFacilities: profileName === 'facilities' ? EXTRA_FACILITIES_FOCUS : EXTRA_FACILITIES,
+      rng,
     });
-
+    const groups = {
+      teacher: [lab ? TEXT.teacher.lab : null, p.comments ? TEXT.teacher[p.comments] : null, TEXT.teacher.general],
+      content: [TEXT.content],
+      facilities: lab ? [TEXT.facilities.lab, TEXT.facilities.classroom] : [TEXT.facilities.classroom],
+    };
+    const out = offeringFeedback({
+      a, p, lab, people: members, boxes, issues: story.issues, window, groups, bank, rng, form, courseIndex,
+      assignmentId: a._id, seen,
+    });
+    out.feedbacks.forEach((f, i) => {
+      feedbacks.push(f);
+      logs.push({ student: members[i]._id, assignment: a._id, isDemo: true, createdAt: f.createdAt, updatedAt: f.createdAt });
+    });
     courses.push({
       assignment: idOf(a), courseCode: a.courseCode, courseName: a.courseName, profile: profileName, lab,
-      feedbacks: members.length, avgTeacherRating: Math.round((sum / members.length) * 100) / 100,
+      feedbacks: members.length, avgTeacherRating: out.avgTeacherRating,
     });
   });
 
+  // Previous term: anonymous feedback only (no student accounts), linked to that term's assignment
+  // rather than this term's, so this term's course reports do not include it.
+  plans.forEach(({ a, courseIndex, profileName, story, lab, window }, k) => {
+    const n = PAST_RESPONSES[0] + Math.floor(rng() * (PAST_RESPONSES[1] - PAST_RESPONSES[0] + 1));
+    const people = Array.from({ length: n }, () => ({ attitude: normal(rng) * 0.55, session: rng() }));
+    const rate = PAST_COMMENT_RATE[0] + rng() * (PAST_COMMENT_RATE[1] - PAST_COMMENT_RATE[0]);
+    const writers = shuffle(people.map((_, i) => i), rng).slice(0, Math.round(n * rate));
+    const boxes = boxPlan({
+      writers,
+      teacherCount: Math.round(writers.length * 0.65),
+      extraContent: 2,
+      extraFacilities: profileName === 'facilities' ? 4 : 2,
+      rng,
+    });
+    const past = STORY_TEXT.past;
+    const groups = {
+      teacher: [past.teacher, TEXT.teacher.general],
+      content: [past.content, TEXT.content],
+      facilities: lab
+        ? [past.facilities.lab, past.facilities.classroom, TEXT.facilities.lab, TEXT.facilities.classroom]
+        : [past.facilities.classroom, TEXT.facilities.classroom],
+    };
+    const out = offeringFeedback({
+      a, p: story.past, lab, people, boxes, issues: story.pastIssues, bank, rng, form, courseIndex, groups,
+      window: previousTermWindow(window, jitter),
+      assignmentId: new mongoose.Types.ObjectId(), seen,
+    });
+    pastFeedbacks.push(...out.feedbacks);
+    courses[k].pastFeedbacks = n;
+    actions.push(...demoActions({ a, profileName, lab, window, nowMs, rng }));
+  });
+
   students.forEach(s => { delete s.session; delete s.attitude; });
-  return { students, feedbacks, logs, courses };
+  return { students, feedbacks, pastFeedbacks, logs, actions, courses };
 }
 
 // ── database ──
@@ -457,12 +706,13 @@ function suggestCourses(candidates) {
 }
 
 async function demoStatus() {
-  const [students, feedbacks, byCourse, assignments] = await Promise.all([
+  const [students, feedbacks, actions, byCourse, assignments] = await Promise.all([
     Student.countDocuments({ isDemo: true }),
     Feedback.countDocuments({ isDemo: true }),
+    CourseAction.countDocuments({ isDemo: true }),
     Feedback.aggregate([
       { $match: { isDemo: true } },
-      { $group: { _id: '$assignment', count: { $sum: 1 } } },
+      { $group: { _id: { assignment: '$assignment', teacher: '$teacher', courseName: '$courseName' }, count: { $sum: 1 } } },
     ]),
     CourseAssignment.find({ isActive: true })
       .populate('teacher', 'name')
@@ -484,21 +734,29 @@ async function demoStatus() {
       lab: isLabCourse(a),
     }));
   const byId = new Map(candidates.map(c => [c._id, c]));
-  const courses = byCourse.map(c => {
-    const a = byId.get(String(c._id));
+  // Demo feedback of a course that is assigned now is this term's; the rest is from the previous
+  // term (or from a course that is no longer assigned).
+  const pairOf = (g) => `${g.teacher}|${g.courseName}`;
+  const current = byCourse.filter(g => byId.has(String(g._id.assignment)));
+  const earlier = byCourse.filter(g => !byId.has(String(g._id.assignment)));
+  const courses = current.map(({ _id: g, count }) => {
+    const a = byId.get(String(g.assignment));
     return {
-      assignment: String(c._id),
-      courseCode: a?.courseCode || '',
-      courseName: a?.courseName || 'Course no longer assigned',
-      teacher: a?.teacher?.name || '',
-      feedbacks: c.count,
+      assignment: String(g.assignment),
+      courseCode: a.courseCode || '',
+      courseName: a.courseName,
+      teacher: a.teacher?.name || '',
+      feedbacks: count,
+      pastFeedbacks: earlier.filter(e => pairOf(e._id) === pairOf(g)).reduce((n, e) => n + e.count, 0),
     };
   }).sort((x, y) => `${x.courseCode} ${x.courseName}`.localeCompare(`${y.courseCode} ${y.courseName}`));
 
   return {
-    active: students > 0 || feedbacks > 0,
+    active: students > 0 || feedbacks > 0 || actions > 0,
     students,
     feedbacks,
+    pastFeedbacks: earlier.reduce((n, e) => n + e.count, 0),
+    actions,
     courses,
     candidates,
     suggested: suggestCourses(candidates),
@@ -530,7 +788,8 @@ function addDemoData({ assignmentIds, analyze = true, seed } = {}) {
     return Promise.reject(httpError(400, `Choose between 1 and ${MAX_COURSES} courses.`));
   }
   return exclusive(async () => {
-    if (await Student.exists({ isDemo: true }) || await Feedback.exists({ isDemo: true })) {
+    if (await Student.exists({ isDemo: true }) || await Feedback.exists({ isDemo: true })
+      || await CourseAction.exists({ isDemo: true })) {
       throw httpError(409, 'Demo data already exists. Remove it first.');
     }
     const found = await CourseAssignment.find({ _id: { $in: ids }, isActive: true })
@@ -569,40 +828,53 @@ function addDemoData({ assignmentIds, analyze = true, seed } = {}) {
       throw httpError(409, 'Some demo e-mail addresses are already in use.');
     }
 
+    const allFeedbacks = [...set.feedbacks, ...set.pastFeedbacks];
     try {
-      // insertMany keeps the chosen submission times and skips the password hook (the hash is ready).
+      // insertMany keeps the chosen dates and skips the password hook (the hash is ready).
       await Student.insertMany(set.students);
-      await Feedback.insertMany(set.feedbacks);
+      await Feedback.insertMany(allFeedbacks);
       await FeedbackLog.insertMany(set.logs);
+      await CourseAction.insertMany(set.actions);
     } catch (err) {
       await removeDemoRecords();
       throw err;
     }
 
     await refreshTeacherStats(teacherIds);
-    await clearSavedInsights(set.feedbacks);
+    await clearSavedInsights(allFeedbacks);
 
     let queued = 0;
     if (analyze) {
       const { analyzePending } = require('./feedbackIntelligence');
-      queued = await analyzePending({ filter: { isDemo: true }, limit: set.feedbacks.length });
+      queued = await analyzePending({ filter: { isDemo: true }, limit: allFeedbacks.length });
     }
-    return { students: set.students.length, feedbacks: set.feedbacks.length, courses: set.courses, queued };
+    return {
+      students: set.students.length,
+      feedbacks: set.feedbacks.length,
+      pastFeedbacks: set.pastFeedbacks.length,
+      actions: set.actions.length,
+      courses: set.courses,
+      queued,
+    };
   });
 }
 
 async function removeDemoRecords() {
   const demoStudents = await Student.find({ isDemo: true }).select('_id').lean();
   const feedbacks = await Feedback.find({ isDemo: true }).select('teacher department courseName').lean();
-  const [f, l, s] = await Promise.all([
+  const [f, l, s, c] = await Promise.all([
     Feedback.deleteMany({ isDemo: true }),
     FeedbackLog.deleteMany({ $or: [{ isDemo: true }, { student: { $in: demoStudents.map(x => x._id) } }] }),
     Student.deleteMany({ isDemo: true }),
+    CourseAction.deleteMany({ isDemo: true }),
   ]);
-  return { feedbacks, deleted: { students: s.deletedCount, feedbacks: f.deletedCount, logs: l.deletedCount } };
+  return {
+    feedbacks,
+    deleted: { students: s.deletedCount, feedbacks: f.deletedCount, logs: l.deletedCount, actions: c.deletedCount },
+  };
 }
 
-/** Deletes every demo student, demo feedback and demo submission log; real data is not touched. */
+/** Deletes every demo student, feedback, submission log and teacher update; real data is not touched. */
 function removeDemoData() {
   return exclusive(async () => {
     const { feedbacks, deleted } = await removeDemoRecords();
@@ -617,6 +889,7 @@ module.exports = {
   MAX_COURSES,
   FIRST_SERIAL,
   PROFILES,
+  STORIES,
   isLabCourse,
   bucketFor,
   buildDemoSet,

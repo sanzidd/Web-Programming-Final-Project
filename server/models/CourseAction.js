@@ -21,6 +21,8 @@ const courseActionSchema = new mongoose.Schema({
   action: { type: String, required: true, trim: true, maxlength: 600 },  // "We did"
   status: { type: String, enum: STATUSES, default: 'planned' },
   doneAt: { type: Date, default: null },
+  // Added by the admin's "Demo Data" tool (removed with it).
+  isDemo: { type: Boolean, select: false },
 }, { timestamps: true });
 
 courseActionSchema.index({ teacher: 1, courseName: 1, createdAt: -1 });
