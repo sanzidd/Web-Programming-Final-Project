@@ -21,7 +21,8 @@ exports.createDemoData = async (req, res) => {
     const result = await addDemoData({ assignmentIds: ids });
     res.status(201).json({
       ...result,
-      message: `Added ${result.feedbacks} demo feedbacks from ${result.students} demo students.`,
+      message: `Added ${result.feedbacks} demo feedbacks from ${result.students} demo students, `
+        + `${result.pastFeedbacks} from the previous term and ${result.actions} teacher updates.`,
     });
   } catch (error) {
     fail(res, error, 'Could not add the demo data');
@@ -34,7 +35,8 @@ exports.deleteDemoData = async (req, res) => {
     const deleted = await removeDemoData();
     res.json({
       ...deleted,
-      message: `Removed ${deleted.feedbacks} demo feedbacks and ${deleted.students} demo students.`,
+      message: `Removed ${deleted.feedbacks} demo feedbacks, ${deleted.students} demo students `
+        + `and ${deleted.actions} teacher updates.`,
     });
   } catch (error) {
     fail(res, error, 'Could not remove the demo data');

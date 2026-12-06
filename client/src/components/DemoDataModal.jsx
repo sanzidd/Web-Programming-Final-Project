@@ -52,8 +52,8 @@ export default function DemoDataModal({ onClose, onChanged }) {
   const add = () => run(() => api.post('/admin/demo-data', { assignmentIds: selected }));
   const remove = () => {
     const ok = window.confirm(
-      `Remove all demo data?\n\nThis deletes the ${status.students} demo students and their ${status.feedbacks} feedbacks. `
-      + 'Real students, feedback and courses are not touched.'
+      `Remove all demo data?\n\nThis deletes the ${status.students} demo students, ${status.feedbacks} demo feedbacks `
+      + `and ${status.actions || 0} demo teacher updates. Real students, feedback and courses are not touched.`
     );
     if (ok) run(() => api.delete('/admin/demo-data'));
   };
@@ -74,17 +74,25 @@ export default function DemoDataModal({ onClose, onChanged }) {
         {status?.active && (
           <>
             <p className="dd-text">
-              Demo data is loaded: <strong>{status.students}</strong> demo students and <strong>{status.feedbacks}</strong> feedbacks.
+              Demo data is loaded: <strong>{status.students}</strong> demo students, <strong>{status.feedbacks}</strong> feedbacks
+              {status.pastFeedbacks > 0 && <> ({status.pastFeedbacks} of them from the previous term)</>}
+              {status.actions > 0 && <> and <strong>{status.actions}</strong> teacher updates</>}.
             </p>
             <ul className="dd-loaded">
               {status.courses.map(c => (
                 <li key={c.assignment}>
                   <span><strong>{c.courseCode}</strong> {c.courseName}</span>
-                  <small>{[c.teacher, `${c.feedbacks} feedbacks`].filter(Boolean).join(' · ')}</small>
+                  <small>
+                    {[c.teacher, `${c.feedbacks} feedbacks`, c.pastFeedbacks ? `${c.pastFeedbacks} from the previous term` : '']
+                      .filter(Boolean).join(' · ')}
+                  </small>
                 </li>
               ))}
             </ul>
-            <p className="dd-note">Removing it deletes only the demo students and their feedback. Real students, feedback and courses are not touched.</p>
+            <p className="dd-note">
+              Removing it deletes only the demo students, their feedback and the demo teacher updates.
+              Real students, feedback and courses are not touched.
+            </p>
             <div className="dd-actions">
               <button type="button" className="btn btn-secondary" onClick={onClose} disabled={working}>Close</button>
               <button type="button" className="btn dd-danger" onClick={remove} disabled={working}>
@@ -99,6 +107,8 @@ export default function DemoDataModal({ onClose, onChanged }) {
             <p className="dd-text">
               Adds {perCourse} demo students and one feedback from each of them to every course you choose (up to {max}).
               Every comment is different, in English or Banglish, and the ratings match the comments.
+              It also adds feedback from the previous term for the same courses and a few &quot;You said, we did&quot; updates from
+              their teachers, so Early Warnings have a previous term to compare with.
             </p>
             {status.candidates.length === 0 ? (
               <p className="dd-note">No course is assigned yet. Assign a course to a teacher in the Assignments tab first.</p>
@@ -127,7 +137,10 @@ export default function DemoDataModal({ onClose, onChanged }) {
                 </ul>
               </>
             )}
-            <p className="dd-note">Demo students cannot log in. You can remove all demo data again here in one step; real students and feedback are not changed.</p>
+            <p className="dd-note">
+              Demo students cannot log in. You can remove all demo data again here in one step; real students,
+              feedback and teacher updates are not changed.
+            </p>
             <div className="dd-actions">
               <button type="button" className="btn btn-secondary" onClick={onClose} disabled={working}>Cancel</button>
               <button type="button" className="btn btn-primary" onClick={add} disabled={working || selected.length === 0}>

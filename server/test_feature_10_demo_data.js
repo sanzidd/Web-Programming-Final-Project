@@ -7,7 +7,9 @@ const mongoose = require('mongoose');
 
 delete process.env.NLP_SERVICE_URL;
 const TEXT = require('./seed/demoContent');
+const STORY = require('./seed/demoStories');
 const demo = require('./services/demoData');
+const trends = require('./services/trends');
 const FeedbackConfig = require('./models/FeedbackConfig');
 const { feedbackAverage } = require('./utils/feedbackScores');
 
@@ -49,11 +51,13 @@ const comments = (f) => [f.courseTeacherEval.comment, f.courseContentOrg.comment
   .filter(Boolean);
 
 const set = demo.buildDemoSet({ assignments: COURSES, config: CONFIG, now: NOW, seed: 42 });
+const everyFeedback = [...set.feedbacks, ...set.pastFeedbacks];
+const byCourse = (fs, c) => fs.filter(f => f.courseName === c.courseName);
 
 test('comment library has no repeated comments', () => {
   const all = [];
   const walk = (v) => (Array.isArray(v) ? all.push(...v) : Object.values(v).forEach(walk));
-  walk(TEXT.teacher); walk(TEXT.content); walk(TEXT.facilities);
+  walk(TEXT.teacher); walk(TEXT.content); walk(TEXT.facilities); walk(STORY.issues); walk(STORY.past);
   const norm = all.map(t => t.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim());
   const dupes = norm.filter((t, i) => norm.indexOf(t) !== i);
   assert.deepStrictEqual(dupes, []);
@@ -72,14 +76,16 @@ test('60 students give feedback to each of the 5 courses', () => {
 
 test('every feedback has a comment and no comment is repeated', () => {
   assert.ok(set.feedbacks.every(f => comments(f).length > 0));
-  const all = set.feedbacks.flatMap(comments);
+  const all = everyFeedback.flatMap(comments);
   assert.strictEqual(new Set(all.map(t => t.toLowerCase())).size, all.length);
-  const whole = set.feedbacks.map(f => JSON.stringify([comments(f), f.coFeedback.map(c => c.responses.map(r => r.score))]));
-  assert.strictEqual(new Set(whole).size, 300);
+  const scores = (f) => [f.courseContentOrg, f.academicFacilities, f.courseTeacherEval, ...f.coFeedback]
+    .map(sec => sec.responses.map(r => r.score));
+  const whole = everyFeedback.map(f => JSON.stringify([comments(f), scores(f)]));
+  assert.strictEqual(new Set(whole).size, everyFeedback.length, 'every feedback is different');
 });
 
 test('the full form is answered with whole ratings 1-5', () => {
-  set.feedbacks.forEach(f => {
+  everyFeedback.forEach(f => {
     assert.strictEqual(f.courseContentOrg.responses.length, 1);
     assert.strictEqual(f.academicFacilities.responses.length, 1);
     assert.strictEqual(f.courseTeacherEval.responses.length, 1);
@@ -99,8 +105,9 @@ test('the full form is answered with whole ratings 1-5', () => {
 
 test('comments match the ratings', () => {
   const tone = new Map();
-  Object.values(TEXT.teacher).forEach(g => ['positive', 'mixed', 'negative'].forEach(b => g[b].forEach(t => tone.set(t, b))));
-  set.feedbacks.forEach(f => {
+  [...Object.values(TEXT.teacher), STORY.past.teacher, STORY.issues.pace, STORY.issues.assessment]
+    .forEach(g => ['positive', 'mixed', 'negative'].forEach(b => (g[b] || []).forEach(t => tone.set(t, b))));
+  everyFeedback.forEach(f => {
     const t = f.courseTeacherEval.comment;
     if (!t) return;
     const score = f.courseTeacherEval.rating;
@@ -122,7 +129,9 @@ test('courses differ: one strong course, one weaker, a lab with facility complai
   assert.ok(avg(COURSES[0]) > avg(COURSES[3]));
   const lab = set.feedbacks.filter(f => f.assignment === COURSES[4]._id && f.academicFacilities.comment);
   assert.ok(lab.length >= 15);
-  assert.ok(lab.some(f => TEXT.facilities.lab.negative.includes(f.academicFacilities.comment)));
+  const labIssues = [...STORY.issues.lab.negative, ...STORY.issues.lab.mixed];
+  const complaints = lab.filter(f => labIssues.includes(f.academicFacilities.comment)).length;
+  assert.ok(complaints >= 18, `${complaints} lab complaints`);
 });
 
 test('demo rolls never clash with real ones and names are unique', () => {
@@ -153,6 +162,70 @@ test('sessional courses and comment tone', () => {
   assert.strictEqual(demo.bucketFor(5, () => 0.9), 'positive');
   assert.strictEqual(demo.bucketFor(3, () => 0.1), 'mixed');
   assert.strictEqual(demo.bucketFor(1, () => 0.9), 'negative');
+});
+
+test('previous term: fewer responses from an earlier batch, not in this term\'s reports', () => {
+  COURSES.forEach(c => {
+    const past = byCourse(set.pastFeedbacks, c);
+    assert.ok(past.length >= 40 && past.length <= 48, `${past.length} responses`);
+    assert.strictEqual(new Set(past.map(f => String(f.assignment))).size, 1);
+    assert.notStrictEqual(String(past[0].assignment), String(c._id));
+    past.forEach(f => {
+      assert.strictEqual(trends.termOf(f.createdAt).key, '2026-1', f.createdAt.toISOString());
+      assert.ok(f.isDemo && String(f.teacher) === String(c.teacher));
+    });
+    const share = past.filter(f => comments(f).length > 0).length / past.length;
+    assert.ok(share > 0.5 && share < 0.85, `comment share ${share}`);
+  });
+});
+
+test('early in a term, both offerings still fall in one term each, one after the other', () => {
+  [new Date('2027-01-03T10:00:00Z'), new Date('2026-07-02T06:00:00Z'), new Date('2026-06-29T12:00:00Z')].forEach(now => {
+    const courses = [assignment('ETE 3101', 'Digital Communication', { createdAt: new Date(now - 60 * 86400000), feedbackDeadline: null })];
+    const out = demo.buildDemoSet({ assignments: courses, config: CONFIG, now, seed: 5 });
+    const termsNow = new Set(out.feedbacks.map(f => trends.termOf(f.createdAt).key));
+    const termsPast = new Set(out.pastFeedbacks.map(f => trends.termOf(f.createdAt).key));
+    assert.deepStrictEqual([...termsNow], [trends.termOf(now).key], now.toISOString());
+    assert.strictEqual(termsPast.size, 1);
+    const [y, h] = trends.termOf(now).key.split('-').map(Number);
+    assert.strictEqual([...termsPast][0], h === 1 ? `${y - 1}-2` : `${y}-1`, now.toISOString());
+    assert.ok(out.feedbacks.every(f => f.createdAt <= now));
+  });
+});
+
+test('teacher updates for "You said, we did"', () => {
+  const statuses = set.actions.map(a => a.status);
+  assert.deepStrictEqual([...new Set(statuses)].sort(), ['done', 'in_progress', 'planned']);
+  set.actions.forEach(a => {
+    const c = COURSES.find(x => x.courseName === a.courseName);
+    assert.ok(a.isDemo && c && String(a.teacher) === String(c.teacher) && a.courseCode === c.courseCode);
+    assert.ok(a.issue.length <= 200 && a.action.length <= 600);
+    assert.ok(a.createdAt <= a.updatedAt && a.updatedAt <= NOW);
+    if (a.status === 'done') {
+      // Finished between last term's feedback and this term's, so this term shows whether it worked.
+      const course = byCourse(set.feedbacks, c);
+      const last = byCourse(set.pastFeedbacks, c);
+      assert.ok(a.doneAt > new Date(Math.max(...last.map(f => f.createdAt))));
+      assert.ok(a.doneAt < new Date(Math.min(...course.map(f => f.createdAt))));
+    } else {
+      assert.strictEqual(a.doneAt, null);
+    }
+  });
+  const lab = set.actions.find(a => a.courseName === 'Microwave Engineering Sessional');
+  assert.strictEqual(lab.theme, 'lab');
+  // The admin dashboard shows the 4 most recently updated first: one of them is a finished change.
+  const recent = [...set.actions].sort((x, y) => y.updatedAt - x.updatedAt).slice(0, 4);
+  assert.ok(recent.some(a => a.status === 'done'), recent.map(a => a.status).join());
+});
+
+test('ratings alone already show a drop and a rise against the previous term', () => {
+  const alerts = (profile) => {
+    const c = COURSES[set.courses.findIndex(x => x.profile === profile)];
+    return trends.courseAlerts(byCourse(everyFeedback, c), [], { courseName: c.courseName, now: NOW }).map(a => a.kind);
+  };
+  assert.ok(alerts('fast').includes('rating_drop'));
+  assert.ok(alerts('clear').includes('rating_rise'));
+  assert.ok(!alerts('dry').some(k => k.startsWith('rating')));
 });
 
 test('custom questions and "all series" courses', () => {

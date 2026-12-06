@@ -23,9 +23,11 @@ async function main() {
 
   if (command === 'status') {
     console.log(status.active
-      ? `Demo data: ${status.students} students, ${status.feedbacks} feedbacks`
+      ? `Demo data: ${status.students} students, ${status.feedbacks} feedbacks `
+        + `(${status.pastFeedbacks} from the previous term), ${status.actions} teacher updates`
       : 'No demo data.');
-    status.courses.forEach(c => console.log(`  ${c.courseCode} ${c.courseName} (${c.teacher}): ${c.feedbacks}`));
+    status.courses.forEach(c => console.log(
+      `  ${c.courseCode} ${c.courseName} (${c.teacher}): ${c.feedbacks} this term, ${c.pastFeedbacks} previous term`));
     if (!status.active) {
       console.log('Suggested courses:');
       status.suggested.forEach(id => {
@@ -36,11 +38,14 @@ async function main() {
   } else if (command === 'add') {
     const ids = args.length ? args : status.suggested;
     const result = await addDemoData({ assignmentIds: ids, analyze: false });
-    console.log(`Added ${result.feedbacks} feedbacks from ${result.students} demo students:`);
-    result.courses.forEach(c => console.log(`  ${c.courseCode} ${c.courseName}: ${c.feedbacks} feedbacks, teacher rating ${c.avgTeacherRating}`));
+    console.log(`Added ${result.feedbacks} feedbacks from ${result.students} demo students, `
+      + `${result.pastFeedbacks} from the previous term and ${result.actions} teacher updates:`);
+    result.courses.forEach(c => console.log(
+      `  ${c.courseCode} ${c.courseName}: ${c.feedbacks} feedbacks (${c.pastFeedbacks} previous term), teacher rating ${c.avgTeacherRating}`));
   } else if (command === 'remove') {
     const deleted = await removeDemoData();
-    console.log(`Removed ${deleted.students} demo students, ${deleted.feedbacks} feedbacks, ${deleted.logs} submission logs.`);
+    console.log(`Removed ${deleted.students} demo students, ${deleted.feedbacks} feedbacks, ${deleted.logs} submission logs `
+      + `and ${deleted.actions} teacher updates.`);
   } else {
     console.log('Usage: node seed/demo_feedback.js status | add [assignmentId …] | remove');
     process.exitCode = 1;
